@@ -1,4 +1,4 @@
-# Teddy Topology
+# Teddy Profile
 
 Six-domain digital product studio for OMP with Teddy-derived planning
 practices. The main session routes work across six domain leads, each backed
@@ -54,19 +54,23 @@ sibling names are `digital-product-studio` and
 
 Requires the `omp-profile` CLI (see the installer repository README for install
 instructions). Run these commands from the repository root; `profile/` is the
-installer source root. `topology.yml` defines no default profile, so pass your own.
+installer source root. `config.yml` defines no default profile, so pass your own.
 
 ```sh
 # Preview the planned changes first
-omp-profile install -t teddy \
+omp-profile install --profile teddy \
   --source ./profile \
-  --profile teddy --dry-run
+  --target-profile teddy --dry-run
 
 # Install for real
-omp-profile install -t teddy \
+omp-profile install --profile teddy \
   --source ./profile \
-  --profile teddy
+  --target-profile teddy
 ```
+
+Optionally pass `--alias <name>` to create an executable wrapper that
+launches OMP with the target profile, or `--agent-dir <path>` instead of
+`--target-profile` to install into an explicit agent directory.
 
 Only `profile/agent/` is installed. Keep profile-specific design records in
 the repository-root `docs/`, outside the source payload.
@@ -87,11 +91,11 @@ the repository-root `docs/`, outside the source payload.
 
 The repository root contains this human-facing README and profile-specific
 design records in `docs/`. The `profile/` directory is the installer source
-root, with `topology.yml`, one `CHANGELOG.md`, and the `agent/` payload. Pass
+root, with `config.yml`, one `CHANGELOG.md`, and the `agent/` payload. Pass
 `--source ./profile` from the repository root; only `profile/agent/` is
 installed.
 
-- [`profile/topology.yml`](profile/topology.yml) — topology metadata and description
+- [`profile/config.yml`](profile/config.yml) — package manifest metadata and description
 - [`profile/CHANGELOG.md`](profile/CHANGELOG.md) — the package's single changelog, beside the manifest
 - [`profile/agent/RULES.md`](profile/agent/RULES.md) — top-level orchestration policy
 - [`profile/agent/config.yml`](profile/agent/config.yml) — task and model-role overlay
