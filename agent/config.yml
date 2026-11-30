@@ -6,7 +6,7 @@ task:
   eager: always        # spawn subagents immediately when slices are ready
   autoParallel: on     # parallelize independent slices automatically
   maxConcurrency: 4    # cap on concurrent subagents
-  maxRecursionDepth: 2 # bound main orchestrator -> domain lead -> leaf worker
+  maxRecursionDepth: 2 # bound main orchestrator -> lifecycle agent -> leaf worker
   isolation:
     # Isolation only applies to Git worktrees, and only when an assignment
     # explicitly requests isolated work — not a default for every task.

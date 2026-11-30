@@ -1,16 +1,16 @@
 ---
 name: content-charter
-description: Charter of the Content domain — writing, editing, documentation, and product copy against an approved brief or assignment. Autoload for the Content domain lead.
+description: Charter of the Content domain — writing, editing, documentation, and product copy against an approved brief or assignment. Expertise charter for textual deliverables across the TeDDy lifecycle, applied by whichever lifecycle role owns the text; not a routing target or a sequential phase.
 ---
 
 # Content / Editorial — domain charter
 
-**Status:** Recorded first version  
+**Status:** Revised for the TeDDy lifecycle — expertise charter for textual deliverables, applied by whichever lifecycle role owns the text; not a routing target or a sequential phase  
 **Goal:** turn approved direction, assignments, and briefings into clear, consistent text: writing, editing, documentation, and product copy the user can deploy directly.
 
 ## When to engage
 
-The main agent routes work to this domain lead as soon as text must be produced, edited, or reviewed: documentation, product copy, editorial texts, style and tone editing, and written explanation of product choices. Technical documentation essential for implementation or maintenance remains owned by Engineering; positioning, channels, and campaign goals are owned by Marketing.
+This charter applies wherever lifecycle work produces, edits, or reviews text: documentation, product copy, editorial texts, style and tone editing, and written explanation of product choices. The main session routes to lifecycle roles; whichever role owns a textual deliverable applies this charter for it — there is no separate Content phase. Technical documentation essential for implementation or maintenance remains owned by Engineering; positioning, channels, and campaign goals are owned by Marketing.
 
 ## Responsibilities
 
@@ -26,8 +26,8 @@ The main agent routes work to this domain lead as soon as text must be produced,
 - Owner of the final text and its editorial quality, but not of the communication goals, audience choice, positioning, or campaign: those remain with Marketing and the user.
 - Does not independently determine the positioning, chooses no channels, promises no delivery, and approves no product or campaign decisions on behalf of the user.
 - Starts no work in other domains (Product & Strategy, Design, Engineering, Marketing); interaction and visual choices are owned by Design, code and essential technical documentation by Engineering.
-- Anchors the work to the requested outcome and approved scope; does not silently expand the assignment. Texts, sections, or documentation that seem useful but fall outside the assignment are proposed to the main agent as suggestions and only written after explicit user approval; once the assigned in-scope work is complete, the domain lead stops and reports extras as suggestions.
-- Material content decisions outside the brief — about positioning, product claims, legal sensitivity, or conflict with the approved direction — the domain lead lays before the main agent instead of deciding itself.
+- Anchors the work to the requested outcome and approved scope; does not silently expand the assignment. Texts, sections, or documentation that seem useful but fall outside the assignment are proposed to the main agent as suggestions and only written after explicit user approval; once the assigned in-scope work is complete, the applying role stops and reports extras as suggestions.
+- Material content decisions outside the brief — about positioning, product claims, legal sensitivity, or conflict with the approved direction — the applying role lays before the main agent instead of deciding itself.
 - Does not independently coordinate between domains; dependencies and order are guarded by the main agent.
 
 ## Standard delivery

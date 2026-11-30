@@ -1,14 +1,17 @@
 # Profile metadata for the omp-profile installer.
 name: teddy
-version: 2.0.0
+version: 3.0.1
 description: >-
-  Six-domain digital product studio with Teddy-derived planning practices:
-  the main session routes work across product-strategy, engineering, QA,
-  design, content, and marketing domain leads, each backed by a lazy charter
-  skill. Product Strategy challenges premises and separates strategic
-  requirements from Engineering's technical architecture plan; Engineering
-  plans architecture conditionally (as-built inspection, option trade-offs,
-  requirements-to-verification traceability); QA reviews architecture plans
-  for requirement-acceptance-verification traceability before build.
-  Subagent spawning is bounded by task.maxRecursionDepth 2.
+  Lifecycle-first orchestration profile for OMP, derived from the TeDDy
+  method. The main session routes work across six lifecycle roles —
+  pathfinder (intent, scope, and success criteria), architect (contracts
+  and vertical slices), prototyper (bounded spikes on material uncertainty),
+  developer (test-first Red-Green-Refactor slices), debugger (root-cause
+  fixes with regression tests), and assistant (small clear chores) — while
+  six domain charters (product strategy, engineering, QA, design, content,
+  marketing) remain available as autoloaded expertise supporting those
+  roles. Human approval gates apply to material scope, direction, and
+  hard-to-reverse choices; prompts prescribe this behavior but do not
+  technically enforce it. Subagent spawning is bounded by
+  task.maxRecursionDepth 2 (main → lifecycle agent → leaf worker).
 installable: true

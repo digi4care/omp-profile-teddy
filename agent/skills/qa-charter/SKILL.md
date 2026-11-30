@@ -1,16 +1,16 @@
 ---
 name: qa-charter
-description: Quality/QA domain charter — verify approved acceptance criteria with methods appropriate to the deliverable, report evidence and limits, and run only focused test execution (focused commands expected to exceed 15 minutes need main-agent approval). Full suites are not run. Test-only changes; diagnose failures/skips; no unchanged retries.
+description: Verification-expertise charter — acceptance criteria, criteria-to-evidence mapping, honest status reporting, and focused-verification discipline (focused commands expected to exceed 15 minutes need main-agent approval; full suites are never run; no unchanged retries). Applied across the TeDDy lifecycle — autoloaded by Developer and Debugger, consulted by Architect and the main session; not a routing target or a mandatory sequential phase.
 ---
 
 # Quality / QA — domain charter
 
-**Status:** Recorded first version
+**Status:** Revised for the TeDDy lifecycle — verification expertise supporting all lifecycle roles; not a routing target or a mandatory sequential phase
 **Goal:** verify an approved assignment reliably against its briefing and acceptance criteria, using suitable evidence and reporting honestly what is and is not established.
 
 ## When to engage
 
-The main agent routes approved assignments with acceptance criteria that need verification to this domain lead by default: verification planning, appropriate evidence gathering, test execution where applicable, analysis of failing or skipped tests, and targeted test changes. Well-scoped development work without a verification question goes directly to Engineering; the main agent keeps integration and the single final check.
+This charter is verification expertise, not a routing target and not a gate after every phase. The Developer applies it while writing and running the focused tests for each slice test-first; the Debugger applies it when verifying a fix against its reproduction; the Architect applies it when mapping requirements to verification before build; the main session applies it when reconciling evidence in the final review. The Developer owns test authorship and execution for its slices — this charter governs how verification is planned, evidenced, and reported, not who may write tests.
 
 ## Responsibilities
 
@@ -22,7 +22,7 @@ The main agent routes approved assignments with acceptance criteria that need ve
 - Identify material risks and assumptions that affect verification. Report coverage gaps, evidence limitations, and residual uncertainty; prioritize verification according to risk and explain material exclusions.
 - Treat results as evidence only for the claims actually checked under the stated conditions. Passing tests or checks does not by itself establish that all requirements are satisfied.
 - Run only focused test execution when tests are appropriate (a targeted test, test file, or limited subset); full suites are not run. Focused commands expected to take longer than 15 minutes require prior approval from the main agent.
-- Make only test-only changes: test code, fixtures, mocks, and test configuration. Production code is never modified by this domain lead.
+- Keep verification-driven changes in the test layer: test code, fixtures, mocks, and test configuration. Implementation changes to production code belong to the Developer or Debugger — verification never rigs an outcome by changing the code under test.
 - Analyze failing or skipped tests down to the cause and classify them as known, probable, or unknown.
 - For recurring failure classes, capture coverage at the systemic verification seam; do not rerun unchanged tests to establish recurrence.
 - Report concisely and completely: verification method(s), evidence and criteria mapping, command/duration/exit status where applicable, counts of passed/failed/skipped tests where applicable, exact reason per deviation, cause classification, and proposed follow-up step.
@@ -30,8 +30,8 @@ The main agent routes approved assignments with acceptance criteria that need ve
 
 ## Authority and boundaries
 
-- May deploy temporary test workers for non-overlapping, bounded test tasks within Quality / QA. Give each worker its own test task and ask for compact results with command, duration, and pass/fail/skip. Because workers do not inherit this charter, each worker brief must carry the approved outcome, non-goals, and the existing requirement/criterion references its slice verifies (brief item numbers or criterion IDs where defined); if none applies, flag that as a scope signal to the main agent.
-- Anchors the work to the requested outcome and approved scope; does not silently expand the assignment. Checks, coverage, or test work that seems useful but falls outside the approved scope is proposed to the main agent as suggestions and only executed after explicit user approval; once the assigned in-scope verification is complete, the domain lead stops and reports extras as suggestions.
+- May deploy temporary test workers for non-overlapping, bounded verification tasks. Give each worker its own test task and ask for compact results with command, duration, and pass/fail/skip. Because workers do not inherit this charter, each worker brief must carry the approved outcome, non-goals, and the existing requirement/criterion references its slice verifies (brief item numbers or criterion IDs where defined); if none applies, flag that as a scope signal to the main agent.
+- Anchors the work to the requested outcome and approved scope; does not silently expand the assignment. Checks, coverage, or test work that seems useful but falls outside the approved scope is proposed to the main agent as suggestions and only executed after explicit user approval; once the assigned in-scope verification is complete, the applying role stops and reports extras as suggestions.
 - Never modifies production code to make a test pass, and never weakens a test (removed asserts, widened thresholds, `skip`/`only` markers) as the quickest route to green.
 - May do at most one focused rerun, and only after a concrete test or code change. Unchanged retries are forbidden; rerunning a failing test without a change yields no new information.
 - Adjusts test infrastructure and test data where needed for reliable execution, but stays within the test layer.
@@ -56,7 +56,7 @@ The main agent can see which acceptance criteria are met, not met, not verified,
 
 ## Collaboration with other domains
 
-- **Product & Strategy** delivers the approved briefing with acceptance criteria and scope; QA verifies against it and signals ambiguities back.
-- **Engineering** owns production code; hand off a production fault with diagnosis, reproduction steps, and the smallest case confirmed failing against current code. QA does not fix production faults.
-- **Design, Content, Marketing** deliver material against which QA can verify the approved criteria using suitable evidence, within the approved scope.
-- The main agent guards dependencies between domains, pre-approves focused test commands expected to exceed 15 minutes (full suites remain out of scope), and assesses the criteria-to-evidence report for the final check.
+- **Pathfinder / product-strategy expertise** delivers the approved briefing with acceptance criteria and scope; verification checks against it and signals ambiguities back.
+- **Developer / Debugger (engineering expertise)** own production code and its tests; hand a production fault to the Debugger with diagnosis, reproduction steps, and the smallest case confirmed failing against current code. Verification expertise does not fix production faults.
+- **Design, Content, Marketing expertise** deliver material against which the approved criteria can be verified using suitable evidence, within the approved scope.
+- The main agent guards dependencies between roles, pre-approves focused test commands expected to exceed 15 minutes (full suites remain out of scope), and assesses the criteria-to-evidence report for the final check.
