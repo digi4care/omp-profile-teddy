@@ -13,7 +13,7 @@ A check earns a merge veto only when it is deterministic (the verdict is reprodu
 ### Job 1: Blocking OS Matrix Test Suite
 - Runs on each push and pull request.
 - Executes across multiple OS targets (e.g., ubuntu-latest, windows-latest, macos-latest).
-- Runs the full test suite: `{runner} pytest`.
+- Runs the full test suite: `uv run pytest`.
 - Discovers tests via `testpaths` in `pyproject.toml`; the CI step passes no path so the config stays the single source of truth.
 - Carries a wall-clock cap (`timeout-minutes`) so a hung test cannot occupy a runner indefinitely.
 - **Blocking:** If this job fails, the CI pipeline is marked as failed.
@@ -34,10 +34,12 @@ A check earns a merge veto only when it is deterministic (the verdict is reprodu
 
 ```shell
 # Fast hooks (default stage)
-{runner} pre-commit run --all-files
+uv run pre-commit run --all-files
 # Heavy hooks (CI-only manual stage, run by the blocking static-analysis job)
-{runner} pre-commit run --all-files --hook-stage manual
+uv run pre-commit run --all-files --hook-stage manual
 ```
+
+These assume `pre-commit` is installed as a dev dependency so `uv run pre-commit` resolves it (see the Pre-Commit Template for installing the framework and writing the hook config).
 
 See [Pre-Commit Template](./pre-commit.md) for the local-vs-CI hook split.
 
@@ -86,10 +88,10 @@ jobs:
         uses: astral-sh/setup-uv@v8.3.2
 
       - name: Install dependencies
-        run: {runner} sync --frozen
+        run: uv sync --frozen
 
       - name: Run Tests
-        run: {runner} pytest
+        run: uv run pytest
 
   # Jobs 2 and 3 share the test suite's OS matrix: a type checker surfaces
   # platform-conditional attribute errors, and the structural hooks guard
@@ -120,46 +122,46 @@ jobs:
         uses: astral-sh/setup-uv@v8.3.2
 
       - name: Install dependencies
-        run: {runner} sync --frozen
+        run: uv sync --frozen
 
       # Each check runs with `if: success() || failure()` so all checks run
       # even if an earlier check fails. Every deterministic check blocks merge.
       - name: "Secrets Check (detect-secrets)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run detect-secrets --all-files
+          uv run pre-commit run detect-secrets --all-files
 
       - name: "Code Formatting (ruff format)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run ruff-format --all-files
+          uv run pre-commit run ruff-format --all-files
 
       - name: "Linter (ruff check)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run ruff-lint --all-files
+          uv run pre-commit run ruff-lint --all-files
 
       - name: "Type Checker (mypy)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run mypy --all-files --hook-stage manual
+          uv run pre-commit run mypy --all-files --hook-stage manual
 
       - name: "Structural Check (Architecture & Boundaries)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run check-architecture-boundaries --all-files --hook-stage manual
+          uv run pre-commit run check-architecture-boundaries --all-files --hook-stage manual
 
       # pre-commit accepts a single hook id per `run` invocation, so each hook
       # gets its own step to keep the granular, per-check reporting.
       - name: "Security Audit (bandit)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run bandit --all-files --hook-stage manual
+          uv run pre-commit run bandit --all-files --hook-stage manual
 
       - name: "Security Audit (pip-audit)"
         if: success() || failure()
         run: |
-          {runner} pre-commit run pip-audit --all-files --hook-stage manual
+          uv run pre-commit run pip-audit --all-files --hook-stage manual
 
   # Job 3: Advisory quality metrics (aggregate checks, non-blocking, OS matrix).
   quality-metrics:
@@ -192,7 +194,7 @@ jobs:
         uses: astral-sh/setup-uv@v8.3.2
 
       - name: Install dependencies
-        run: {runner} sync --frozen
+        run: uv sync --frozen
 
       - name: "Check Python File Length (Max 500 Lines)"
         if: success() || failure()
@@ -212,8 +214,8 @@ The Debugger uses a remote probing workflow to investigate platform-specific or 
 ### What it does
 1. Accepts a `reason` string via `workflow_dispatch`.
 2. Checks out the repository on a CI runner.
-3. Executes `spikes/debug/probe.sh` (the probe script containing diagnostic logic).
-4. Captures output for retrieval via `gh run view --log`.
+3. Executes `spikes/debug/probe.sh` (the probe script containing diagnostic logic), which writes its findings to `spikes/debug/probe_output.txt`.
+4. Uploads `spikes/debug/probe_output.txt` as the `probe-result` artifact so the project's remote probe command can download it.
 
 ### How to create it
 Create `.github/workflows/debug.yml` in your project with the following structure:
@@ -232,11 +234,18 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run Probe
         run: |
           chmod +x spikes/debug/probe.sh
           ./spikes/debug/probe.sh
+      # `if: always()` so the diagnostics survive a failing probe script.
+      - name: Upload Probe Result
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: probe-result
+          path: spikes/debug/probe_output.txt
 ```
 
 ### How to use it

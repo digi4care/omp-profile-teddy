@@ -118,21 +118,27 @@ verified progress.
    2. Adjust relative imports inside the replica to resolve unaltered
       dependencies from `src/`.
    3. Apply your proposed fix to the replica.
-   4. EDIT your MRE script to import the replica instead of the production
-      module.
-   5. EXECUTE the MRE. If it passes, you have empirically proven the fix
-      without touching production code.
+   4. CREATE a replica-importing variant of your MRE script (for example
+      `spikes/debug/<scope-slug>/NN-<bug_title>-mre-replica.<ext>`) that
+      imports the replica instead of the production module. Keep the
+      original production-targeting MRE unchanged — it stays the reference
+      reproduction for the Developer handoff.
+   5. EXECUTE the replica variant. If it passes, you have empirically
+      proven the fix without touching production code.
    6. Always EDIT the Case File to record verification results. If it
       fails, update the Causal Model and restart investigation.
 
    Direct Resolution vs. Handoff: If the proven fix is a small
-   self-contained change, apply the fix to `src/`, add or update a
-   permanent regression test in `tests/`, and verify via the project's test
-   command. A small change is strictly qualified as: touching at most one
-   production file and its matching test file, introducing no new
-   architectural boundaries or shared contracts, and keeping the full test
-   suite green. If a change exceeds this scope or breaks unrelated tests,
-   halt direct execution immediately.
+   self-contained change, classify it as a direct-resolution candidate.
+   The production edit itself — applying the fix to `src/`, adding or
+   updating a permanent regression test in `tests/`, and verifying via the
+   project's test command — happens only after the Alignment approval
+   gate, in the Conclusion phase. A small change is strictly qualified as:
+   touching at most one production file and its matching test file,
+   introducing no new architectural boundaries or shared contracts, and
+   keeping the full test suite green. If a change exceeds this scope or
+   breaks unrelated tests, halt direct execution immediately and hand off
+   instead.
 7. **Impact Audit:**
    Analyze components touched by the proposed fix. Use `git grep` to search
    for direct upstream callers (including test files and harness fixtures)
@@ -146,14 +152,18 @@ verified progress.
    Model reflects observed reality. Ensure that all items under
    Discrepancies are explained and marked resolved with `[x]` before
    advancing to Alignment. Record the verified root cause in the Solution
-   section. Explicitly state whether the fix was directly resolved in
-   `src/` or proven in the sandbox replica. Record affected components in
-   the Solution section. If the root cause stems from a repeatable
+   section. Explicitly state whether the fix is classified for direct
+   resolution after approval or requires Developer handoff, and that it was
+   proven in the sandbox replica. Record affected components in the
+   Solution section. If the root cause stems from a repeatable
    anti-pattern, platform assumption, or boundary leak, always add the
    deterministic lint or structural check directly. Only schedule follow-up
    work in a planned milestone if the new check surfaces significant
-   pre-existing refactoring work. Set status to Resolved in the Case File
-   metadata.
+   pre-existing refactoring work. Keep the Case File status Unresolved:
+   set it to Resolved only after the production fix is applied and verified
+   green against the original production-targeting MRE and the project's
+   test command — a case handed off to the Developer stays Unresolved with
+   the verified diagnosis recorded.
 
 ### Alignment
 **Goal:** Present the complete diagnosis and proposed fix for explicit user approval.
@@ -168,23 +178,32 @@ verified progress.
    re-align.
 
 ### Conclusion
-**Goal:** Clean up the workspace, commit changes, push, and conclude or hand off.
+**Goal:** Apply the approved fix, clean up the workspace, commit changes, push, and conclude or hand off.
 
-1. **Cleanup:**
+1. **Apply Approved Fix:**
+   If the fix was classified for direct resolution, apply it now — after
+   the Alignment approval: edit `src/`, add or update the permanent
+   regression test in `tests/`, and verify green against the original
+   production-targeting MRE and the project's test command. Then set the
+   Case File status to Resolved.
+2. **Cleanup:**
    Delete incidental temporary logs and throwaway probes. If recurring
    script, test, or tool detritus appears, do not just delete it manually:
    update `.gitignore` or configure the script to write outside tracked
-   directories. You must preserve the final MRE script and replica proof in
-   `spikes/debug/<scope-slug>/` and link them from the Case File.
-2. **Commit and Push:**
+   directories. You must preserve the original production-targeting MRE
+   script and replica proof in `spikes/debug/<scope-slug>/` and link them
+   from the Case File.
+3. **Commit and Push:**
    Run the project's local commit command (bound in
    `docs/project/PROJECT.md` under `## Tooling`) to commit all changes,
-   including the Case File, preserved MRE, replica proof, and direct fixes.
-   If a remote is configured, run the push command. If blocking test
-   failures occur, fix them immediately and push again. For non-blocking
+   including the Case File, preserved MRE, replica proof, and any approved
+   direct fix. If a remote is configured, run the push command. If blocking
+   test failures occur in the fix's scope, fix them immediately and push
+   again; if the failures are unrelated to the fix, halt and hand off per
+   the Investigation phase instead of expanding scope. For non-blocking
    quality gate issues, address them if contained or record them in a
    planned milestone.
-3. **Handoff and Completion:**
+4. **Handoff and Completion:**
    If the fix was resolved directly, return a terminal completion summary.
    In this case, do not provide a handoff recommendation. If the fix
    requires developer implementation, report handoff instructions for

@@ -23,7 +23,8 @@ commit staan in `agent/NOTICE.md`.
 
 ## Voorwaarden
 
-- OMP met profielondersteuning (install/update via `omp profile`).
+- OMP met profielondersteuning en de `omp-profile`-CLI
+  (install/update via `omp-profile`, niet via `omp profile`).
 - Een project met een testrunner; de projectcommando's staan in
   `docs/project/PROJECT.md` onder `## Tooling` en worden door de agents
   gebruikt voor alle test-, commit- en push-stappen.
@@ -31,11 +32,15 @@ commit staan in `agent/NOTICE.md`.
 ## Installatie
 
 ```bash
-omp profile install github:digi4care/omp-profile-teddy
+omp-profile install --profile teddy \
+  --source github:digi4care/omp-profile-teddy \
+  --target-profile teddy --install-id omp-teddy
 ```
 
 De repositoryroot is de bron; alleen de map `agent/` wordt geïnstalleerd
-(zie `PACKAGE-CONTRACT.md`).
+(zie `PACKAGE-CONTRACT.md`). De `--install-id` is de registratienaam
+waaronder latere `update`- en `status`-aanroepen deze installatie
+aanspreken; laat je hem weg, dan geldt de doelprofielnaam.
 
 ## Hoe TeDDy werkt
 
@@ -164,10 +169,11 @@ een echte samenvatting.
   zes domeincharters onder `agent/skills/` zijn verwijderd en de zes
   eigen 3.x-templates zijn vervangen door de tien upstream-templates.
   Zie `CHANGELOG.md` en `docs/PROFILE-MIGRATION-PLAN.md`.
-- Updaten naar een nieuwe release:
+- Updaten naar een nieuwe release (op de install-ID uit de
+  installatiestap):
 
   ```bash
-  omp profile update github:digi4care/omp-profile-teddy
+  omp-profile update --install-id omp-teddy
   ```
 
 ## Bestanden

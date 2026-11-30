@@ -10,11 +10,12 @@ op `omp-teddy`; de actieve `config.yml` is handmatig gereconcilieerd
 `status`/`doctor` rapporteren gezond. Beads-slices `teddy-7jj.6` en
 `teddy-7jj.7` zijn gesloten.**
 
-**Status 4.0.0 (2026-11-30): lokaal, ongepubliceerd. Het profiel is
-lokaal omgezet naar een getrouwe port van upstream TeDDy op de
-vastgelegde commit (§9). De wijzigingen staan op branch
-`feat/teddy-faithful-omp-port`, ongecommitteerd en niet gepubliceerd; er
-is geen live-update — de installatie `omp-teddy` draait nog 3.0.1.**
+**Status 4.0.0 (2026-11-30): gecommitteerd op PR-branch, niet
+gepubliceerd. Het profiel is omgezet naar een getrouwe port van upstream
+TeDDy op de vastgelegde commit (§9). De wijzigingen staan gecommitteerd
+op branch `feat/teddy-faithful-omp-port`; zij zijn nog niet gemerged of
+gepubliceerd en er is geen live-update — de installatie `omp-teddy`
+draait nog 3.0.1.**
 
 
 Dit document was oorspronkelijk een voorstel voor de herinrichting van het
@@ -93,8 +94,11 @@ ouder-sessie en injecteert die vóór de eerste prompt van de subagent als
 verborgen skill-berichten; onbekende namen worden genegeerd. Er is geen
 automatische overerving naar subagenten en geen dynamisch laden. Charters
 zijn daarom expliciet per lifecycle-agent gekoppeld; worker-briefs dragen
-chartercontext zelf. Details en bronverwijzingen:
-`docs/PROFILE-DESIGN.md` §4.
+chartercontext zelf. Details en bronverwijzingen staan in de 3.x-versie
+van `docs/PROFILE-DESIGN.md`; het huidige ontwerprecord beschrijft de
+4.0.0-port en bevat deze details niet meer. De 3.x-tekst is beschikbaar
+in de bestandshistorie van dit document, bijvoorbeeld op commit
+`3dfa915672fd949534519d0c1dbd6a2c61f746c2`.
 
 ## 4. Versiebeslissing
 
@@ -105,7 +109,7 @@ SemVer vereist dan een Major-bump: **`2.0.0` → `3.0.0`**, gedateerd
 
 ## 5. Beads-tracking
 
-De uitvoering liep via Beads-epic `teddy-7jj` met zes slices:
+De uitvoering liep via Beads-epic `teddy-7jj` met zeven slices:
 
 | ID | Slice | Status in dit traject |
 |---|---|---|
@@ -165,8 +169,10 @@ Vervolgstappen:
 
 ## 7. Grenzen van dit traject
 
-- De 3.0.0- en 4.0.0-wijzigingen zijn zonder commit/push doorgevoerd; de
-  3.0.1-publicatie op origin/main is de enige push in dit dossier (§6).
+- De 3.0.0-wijzigingen zijn zonder commit/push doorgevoerd; de
+  4.0.0-port is gecommitteerd op branch `feat/teddy-faithful-omp-port`
+  maar niet gemerged of gepubliceerd. De 3.0.1-publicatie op origin/main
+  is de enige push naar de hoofdlijn in dit dossier (§6).
 - De 4.0.0-port is niet in het actieve profiel geïnstalleerd; `omp-teddy`
   draait 3.0.1.
 - Geen config-merge of config-replace; de actieve gebruikersconfig is bij
@@ -199,8 +205,8 @@ lokaal en zonder commit/push:
 
 Na 3.0.1 is het profiel omgezet naar een getrouwe port van de upstream
 TeDDy-methode op commit `1ab9230e00f04f7716309c069d768566813724a9`. De
-wijzigingen staan lokaal op branch `feat/teddy-faithful-omp-port`,
-ongecommitteerd en niet gepubliceerd; de live-installatie is niet
+wijzigingen zijn gecommitteerd op branch `feat/teddy-faithful-omp-port`
+maar nog niet gemerged of gepubliceerd; de live-installatie is niet
 aangeraakt en draait nog 3.0.1:
 
 - **Rollen:** de zes agents onder `agent/agents/` zijn herschreven vanuit

@@ -139,10 +139,24 @@ deliverable; het projectcommando in `docs/project/PROJECT.md`
 
 ## Installeren en updaten
 
-Installatie en update via `omp profile install` / `omp profile update`
-volgens het omp-profile contract: de repositoryroot is de bron, alleen
-`agent/` wordt geïnstalleerd. Het contract staat in
-`PACKAGE-CONTRACT.md`. Versies staan in `config.yml` en `CHANGELOG.md`.
+Installatie en update lopen via de `omp-profile`-CLI volgens het
+omp-profile contract: de repositoryroot is de bron, alleen `agent/`
+wordt geïnstalleerd. Installeren:
+
+```sh
+omp-profile install --profile teddy \
+  --source github:digi4care/omp-profile-teddy \
+  --target-profile teddy --install-id omp-teddy
+```
+
+Updaten van een bestaande installatie vereist de install-ID:
+
+```sh
+omp-profile update --install-id omp-teddy
+```
+
+Het contract staat in `PACKAGE-CONTRACT.md`. Versies staan in
+`config.yml` en `CHANGELOG.md`.
 
 ## Bestanden
 
@@ -162,8 +176,8 @@ volgens het omp-profile contract: de repositoryroot is de bron, alleen
 
 - De live-installatie `omp-teddy` draait 3.0.1 (gepubliceerd op
   origin/main, commit `3dfa915672fd949534519d0c1dbd6a2c61f746c2`). Deze
-  4.0.0-port staat lokaal op branch `feat/teddy-faithful-omp-port`,
-  ongecommitteerd en niet gepubliceerd; er is geen live-update
+  4.0.0-port is gecommitteerd op branch `feat/teddy-faithful-omp-port`
+  maar nog niet gemerged of gepubliceerd; er is geen live-update
   uitgevoerd.
 - De spike-gate haakt alleen op directe gestructureerde writes;
   shell-, eval- en helperpaden zijn geen harde beveiligingsgrens (zie

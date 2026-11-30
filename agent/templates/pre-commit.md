@@ -7,7 +7,7 @@ This template documents how to set up the [Pre-commit](https://pre-commit.com/) 
 Pre-commit has two stages:
 
 - **`pre-commit`** — fast checks (formatters, linters, type checkers, secret scanners), scoped strictly to the files being committed.
-- **`post-commit`** — the full test suite, run after the commit is recorded. If it fails, the commit is reverted while keeping the changes staged. This stage is **not** affected by `--no-verify` and is the only truly unskippable gate.
+- **`post-commit`** — the full test suite, run after the commit is recorded. If it fails, the commit is reverted while keeping the changes staged. This stage is **not** affected by `--no-verify`; like every local hook it can still be disabled by the clone's owner, so the blocking CI test suite is the authoritative enforcement.
 
 ## 1. Install the Pre-commit framework
 
@@ -62,6 +62,8 @@ repos:
         require_serial: true
 
   # ── Repository-wide structural checks (CI-only manual stage) ──
+  # The blocking static-analysis CI job runs these via `--hook-stage manual`;
+  # every hook id it invokes MUST be defined here.
   - repo: local
     hooks:
       - id: check-architecture-boundaries
@@ -70,8 +72,26 @@ repos:
         language: system
         types: [python]
         stages: [manual]
+      - id: mypy
+        name: Mypy Type Checker
+        entry: uv run mypy
+        language: system
+        types: [python]
+        stages: [manual]
+      - id: bandit
+        name: Bandit Security Linter
+        entry: uv run bandit
+        language: system
+        types: [python]
+        stages: [manual]
+      - id: pip-audit
+        name: Dependency Vulnerability Audit
+        entry: uv run pip-audit
+        language: system
+        stages: [manual]
+        pass_filenames: false
 
-  # ── Post-commit test gate (unskippable) ──
+  # ── Post-commit test gate (not skipped by --no-verify) ──
   - repo: local
     hooks:
       - id: post-commit-test-gate
@@ -109,12 +129,12 @@ pre-commit run ruff-lint --all-files   # run a single hook
 
 ## 5. The post-commit test gate
 
-The post-commit stage is the unskippable safety net. It invokes a project script (e.g. `.githooks/post-commit.py`) that:
+The post-commit stage is the local safety net: `--no-verify` does not skip it, but as a local hook it can still be disabled by the clone's owner, so CI remains the enforcement of record. It invokes a project script (e.g. `.githooks/post-commit.py`) that:
 
-1. **Guards against automated git operations.** During `git pull --rebase`, Git fires the `post-commit` hook once per replayed commit. Because the hook reverts on failure (`git reset --soft HEAD~1`), a failing replay silently drops that commit while the rebase still reports success. The hook MUST exit immediately (skipping the suite) when `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, or `CHERRY_PICK_HEAD` exists under the git dir. This makes the push command's `git pull --rebase` safe.
+1. **Guards against automated git operations.** During `git pull --rebase`, Git fires the `post-commit` hook once per replayed commit. Because the hook reverts on failure (soft-resetting `HEAD` back one commit), a failing replay silently drops that commit while the rebase still reports success. The hook MUST exit immediately (skipping the suite) when `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, or `CHERRY_PICK_HEAD` exists under the git dir. This makes the push command's `git pull --rebase` safe.
 2. Verifies the runner and test framework are available, printing a clear, actionable error if not.
 3. Runs the full test suite via the project's test command (e.g. `uv run pytest` or `just test`).
-4. On failure, reverts the commit with `git reset --soft HEAD~1`, keeping the changes staged for investigation.
+4. On failure, reverts the commit while keeping all changes staged for investigation — handling the root commit (no parent to reset to) and amends (restoring the pre-amend commit) so no user work is ever lost.
 
 ```python
 # .githooks/post-commit.py (sketch)
@@ -135,6 +155,31 @@ def _in_progress_git_operation() -> bool:
     markers = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD")
     return any((git_dir / marker).exists() for marker in markers)
 
+def _last_reflog_action() -> str:
+    return subprocess.run(
+        ["git", "reflog", "-1", "--format=%gs"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+def _undo_commit_preserving_work() -> None:
+    """Move HEAD back one commit, keeping every change staged.
+
+    - Root commit: no parent exists, so delete the branch ref instead of
+      resetting; the index and worktree stay untouched.
+    - Amend: HEAD@{1} is the pre-amend commit, which is fully contained in
+      the failed amended commit, so resetting to it loses nothing.
+    - Normal commit: soft-reset to the parent.
+    """
+    action = _last_reflog_action()
+    if action.startswith("commit (initial)"):
+        subprocess.run(["git", "update-ref", "-d", "HEAD"], check=True)
+    elif action.startswith("commit (amend)"):
+        subprocess.run(["git", "reset", "--soft", "HEAD@{1}"], check=True)
+    else:
+        subprocess.run(["git", "reset", "--soft", "HEAD~1"], check=True)
+
 def main() -> None:
     # Guard: skip during automated git operations (rebase/merge/cherry-pick).
     if _in_progress_git_operation():
@@ -145,14 +190,14 @@ def main() -> None:
     # On failure, revert the commit but keep the changes staged.
     if result.returncode != 0:
         print("TESTS FAILED — reverting commit")
-        subprocess.run(["git", "reset", "--soft", "HEAD~1"], check=True)
+        _undo_commit_preserving_work()
         sys.exit(1)
 
 if __name__ == "__main__":
     main()
 ```
 
-Because the hook is declared with `stages: [post-commit]`, `git commit --no-verify` cannot bypass it.
+Because the hook is declared with `stages: [post-commit]`, `git commit --no-verify` does not skip it.
 
 ## 6. Bypass (emergency only)
 
@@ -161,7 +206,7 @@ git commit --no-verify      # skip the pre-commit stage for this commit
 SKIP=ruff-lint git commit   # skip a single hook
 ```
 
-The **post-commit test gate is never bypassable**. Treat a pre-commit bypass as a temporary measure followed by a cleanup commit that resolves the underlying issue.
+The **post-commit test gate is not affected by `--no-verify`**, but it remains a local hook: anyone with access to the clone can disable it (e.g. `git -c core.hooksPath=/dev/null commit`, uninstalling the hook, or editing `.git/hooks`). Treat the blocking CI test suite — enforced via branch protection — as the only authoritative gate, and treat a pre-commit bypass as a temporary measure followed by a cleanup commit that resolves the underlying issue.
 
 ## Reference
 - [ARCHITECTURE.md Template](./ARCHITECTURE.md) — pre-commit + post-commit conventions.
