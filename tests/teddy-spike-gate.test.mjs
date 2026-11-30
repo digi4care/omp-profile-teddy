@@ -175,6 +175,79 @@ for (const status of ["active", "continuation"]) {
 		assert.match(result.reason, /src\/unrelated-feature\.ts/);
 	});
 
+	test(`hashline edits reject later headers with trailing whitespace and CRLF while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: {
+					input:
+						`*** Begin Patch\n[spikes/prototypes/${scopeSlug}/experiment.md#AB12]\n` +
+						`PUT 1.=1:\n+changed\n[src/unrelated-feature.ts#CD34]  \r\n` +
+						"PUT 1.=1:\n+changed\n*** End Patch",
+				},
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /src\/unrelated-feature\.ts/);
+	});
+
+	test(`hashline edits reject leading-whitespace MV destinations outside the prototype directory while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					"PUT 1.=1:\n+changed\n  MV src/unrelated-feature.ts",
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /src\/unrelated-feature\.ts/);
+	});
+
+	test(`hashline headers with balanced brackets and # in an in-scope path are allowed while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/[draft]#notes.md`,
+					"PUT 1.=1:\n+changed",
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result, undefined);
+	});
+
+	test(`single-quoted hashline MV destinations containing spaces are allowed while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					`PUT 1.=1:\n+changed\nMV 'spikes/prototypes/${scopeSlug}/new file.ts'`,
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result, undefined);
+	});
+
+
 	test(`hashline moves inside the prototype directory are allowed while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
 		await startSpike(harness, status);
@@ -208,6 +281,7 @@ for (const status of ["active", "continuation"]) {
 		);
 		assert.equal(result, undefined);
 	});
+
 
 
 	test(`hashline MV destinations outside the prototype directory are rejected while ${status}`, async (t) => {

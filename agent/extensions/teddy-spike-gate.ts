@@ -68,46 +68,74 @@ function prototypeDir(cwd: string, scopeSlug: string): string {
 	return path.resolve(cwd, "spikes", "prototypes", scopeSlug);
 }
 
-/** Hashline section header on its own line: `[PATH#TAG]`. */
-const HASHLINE_HEADER_PATTERN = /^\[([^#\]]+)#([^\]]+)\]$/;
 /**
- * Hashline move line on its own line: `MV <destination>`. Destinations
- * containing spaces are double-quoted (`MV "a b.ts"`); the quote pair is
- * stripped before the destination is validated. A bare destination may not
- * start with a quote, so malformed quoting (unterminated or trailing junk)
- * falls through and is reported as malformed.
+ * Line normalization mirrors the upstream OMP hashline tokenizer: CR from
+ * CRLF rows is stripped and leading/trailing whitespace is trimmed before a
+ * line is classified, so section headers and `MV` operations are recognized
+ * regardless of surrounding whitespace or line endings.
  */
-const HASHLINE_MV_PATTERN = /^MV[ \t]+(?:"([^"]*)"|([^"\s]\S*))[ \t]*$/;
+
+/** Hashline header tag: exactly four uppercase hex digits after the final `#`. */
+const HASHLINE_TAG_PATTERN = /^[0-9A-F]{4}$/;
+
+/** Paths may contain `[`/`]` only in balanced pairs; anything else is not a verifiable path. */
+function hasBalancedBrackets(value: string): boolean {
+	let depth = 0;
+	for (const char of value) {
+		if (char === "[") depth += 1;
+		else if (char === "]") {
+			depth -= 1;
+			if (depth < 0) return false;
+		}
+	}
+	return depth === 0;
+}
 
 /**
  * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
- * source header and each `MV` destination (unquoted first when the
- * destination is double-quoted). Lines that look like a target but cannot be
- * parsed (a bracketed non-header line, an `MV` line without a destination,
- * an `MV` line with broken quoting or an empty quoted destination, an empty
- * header path) are reported as malformed so the caller can reject targets it
- * cannot verify.
+ * source header and each `MV` destination. A header's path runs up to the
+ * LAST `#`, whose suffix must be the four-uppercase-hex tag, so paths may
+ * contain `#` and balanced brackets. `MV` destinations containing spaces are
+ * quoted with matching single or double quotes, which are stripped before
+ * validation. Lines that look like a target but cannot be parsed (a
+ * bracketed line without a final `#TAG`, an empty or unbalanced header path,
+ * an `MV` line without a destination, broken or mismatched quoting, an empty
+ * quoted destination, or a bare destination containing whitespace) are
+ * reported as malformed so the caller can reject targets it cannot verify.
  */
 function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
 	const targets: string[] = [];
 	const malformed: string[] = [];
-	for (const line of patch.split("\n")) {
-		const header = HASHLINE_HEADER_PATTERN.exec(line);
-		if (header) {
-			const target = header[1].trim();
-			if (target) targets.push(target);
-			else malformed.push(line.trim());
+	for (const rawLine of patch.split("\n")) {
+		const line = rawLine.trim();
+		if (line.startsWith("[") && line.endsWith("]")) {
+			const inner = line.slice(1, -1);
+			const tagStart = inner.lastIndexOf("#");
+			const target = tagStart === -1 ? "" : inner.slice(0, tagStart);
+			const tag = tagStart === -1 ? "" : inner.slice(tagStart + 1);
+			if (target && HASHLINE_TAG_PATTERN.test(tag) && hasBalancedBrackets(target)) {
+				targets.push(target);
+			} else {
+				malformed.push(line);
+			}
 			continue;
 		}
-		const mv = HASHLINE_MV_PATTERN.exec(line);
-		if (mv) {
-			const target = mv[1] ?? mv[2];
-			if (target) targets.push(target);
-			else malformed.push(line.trim());
+		if (/^MV([ \t]|$)/.test(line)) {
+			const rest = line.slice(2).trim();
+			const quote = rest[0];
+			if (quote === '"' || quote === "'") {
+				const inner = rest.slice(1, -1);
+				if (rest.length >= 2 && rest.endsWith(quote) && inner && !inner.includes(quote)) {
+					targets.push(inner);
+				} else {
+					malformed.push(line);
+				}
+			} else if (rest && !/\s/.test(rest)) {
+				targets.push(rest);
+			} else {
+				malformed.push(line);
+			}
 			continue;
-		}
-		if (/^\[[^\n]*\]$/.test(line) || /^MV([ \t]|$)/.test(line)) {
-			malformed.push(line.trim());
 		}
 	}
 	return { targets, malformed };

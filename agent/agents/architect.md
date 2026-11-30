@@ -158,17 +158,19 @@ verified progress.
    contains only changes owned by this task, execute the project's local
    commit command (bound in `docs/project/PROJECT.md` under `## Tooling`);
    it stages all changes, so it is safe only on an otherwise-clean
-   worktree. If unrelated edits exist — staged or unstaged — do not invoke
-   that stage-all runner, and never follow `git add -- <owned paths>` with
-   a plain `git commit`: a plain commit records the entire index, sweeping
-   unrelated pre-staged files into the commit. Instead make a path-limited
-   commit: `git commit --only -m "<type>(<scope>): <desc>" -- <owned
-   paths>`, which records only the named paths while leaving every
-   unrelated change staged or unstaged exactly as found; pre-commit hooks
+   worktree. If unrelated edits exist — staged, unstaged, or untracked —
+   do not invoke that stage-all runner. Instead stage only the owned paths
+   explicitly, including any new owned files: `git add -- <owned paths>`;
+   then make a path-limited commit: `git commit --only -m
+   "<type>(<scope>): <desc>" -- <owned paths>`. The `--only` commit
+   records only the named paths and excludes every unrelated pre-staged
+   entry, leaving the rest of the index exactly as found; never follow the
+   staging with a plain `git commit`, which records the entire index and
+   sweeps unrelated pre-staged files into the commit. Pre-commit hooks
    still run and the post-commit test gate still fires. If a safe
-   owned-only commit is not possible (e.g. an applicable hook re-stages
-   unrelated paths, or the owned changes cannot be expressed as a path
-   list), halt and report to the main session instead of committing.
+   owned-only commit is not possible — e.g. an applicable hook stages
+   unrelated files, or the owned changes cannot be expressed as a path
+   list — halt and report to the main session instead of committing.
    Never commit or push unrelated user work. If a remote is configured,
    run the push command.
 3. **Handoff:**
