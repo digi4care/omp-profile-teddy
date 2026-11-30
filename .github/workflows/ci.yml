@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  profile-package:
-    name: Validate profile package
+  omp-package:
+    name: OMP package checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,6 +38,13 @@ jobs:
             --agent-dir "$target_dir" \
             --install-id ci-smoke \
             --dry-run
+
+  yaml:
+    name: YAML checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out profile
+        uses: actions/checkout@v5
 
       - name: Set up Python for YAML validation
         uses: actions/setup-python@v6
