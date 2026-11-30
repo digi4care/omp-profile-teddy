@@ -1,0 +1,79 @@
+name: Profile CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-package:
+    name: Validate profile package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out profile
+        uses: actions/checkout@v5
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install omp-profile CLI
+        run: cargo install --git https://github.com/digi4care/omp-profile-installer --rev 23e4b87da3c50ca04ae32ed8ac41be893a90f3fc --locked --bin omp-profile
+
+      - name: Discover package
+        run: omp-profile list --source .
+
+      - name: Dry-run package installation
+        run: |
+          target_dir="$(mktemp -d)"
+          trap 'rm -rf "$target_dir"' EXIT
+          omp-profile install \
+            --profile teddy \
+            --source . \
+            --agent-dir "$target_dir" \
+            --install-id ci-smoke \
+            --dry-run
+
+      - name: Set up Python for YAML validation
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+      - name: Validate package and template YAML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import yaml
+
+          for config in (Path("config.yml"), Path("agent/config.yml")):
+              yaml.safe_load(config.read_text(encoding="utf-8"))
+
+          prompt_count = 0
+          for prompt in sorted(Path("agent/agents").glob("*.md")):
+              text = prompt.read_text(encoding="utf-8")
+              frontmatter = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
+              if frontmatter is None:
+                  raise SystemExit(f"Missing YAML front matter: {prompt}")
+              yaml.safe_load(frontmatter.group(1))
+              prompt_count += 1
+
+          block_count = 0
+          yaml_fence = re.compile(r"(?ms)^```(?:yaml|yml)\s*\n(.*?)^```\s*$")
+          for template in sorted(Path("agent/templates").glob("*.md")):
+              text = template.read_text(encoding="utf-8")
+              for match in yaml_fence.finditer(text):
+                  yaml.safe_load(match.group(1))
+                  block_count += 1
+
+          print(f"Validated 2 config files, {prompt_count} agent front matter blocks, "
+                f"and {block_count} YAML template blocks.")
+          PY

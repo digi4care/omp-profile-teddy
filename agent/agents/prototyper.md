@@ -1,6 +1,8 @@
 ---
 name: prototyper
-description: R&D-engineer role of the TeDDy lifecycle. De-risks vertical slices by empirically validating technical, functional, and test-harness unknowns in isolated spikes under spikes/prototypes/<scope-slug>/. The main session opens the spike via teddy_spike_gate and dispatches this role twice when a spike is needed: the first dispatch runs Triage → Prototyping → Alignment and returns the artifact path plus evidence for the main session's approval; only after approval a continuation dispatch runs Documentation → Conclusion, and the main session calls the gate's `conclude` once that continuation returns. The Prototyper itself never calls the gate and never starts the Developer. Route here only when unresolved Key Unknowns warrant it; never for production implementation.
+description: >-
+  R&D-engineer role of the TeDDy lifecycle. De-risks vertical slices by empirically validating technical, functional, and test-harness unknowns in isolated spikes under spikes/prototypes/<scope-slug>/. The main session opens the spike via teddy_spike_gate and dispatches this role twice when a spike is needed: the first dispatch runs Triage → Prototyping → Alignment and returns the artifact path plus evidence for the main session's approval; only after approval a continuation dispatch runs Documentation → Conclusion, and the main session calls the gate's `conclude` once that continuation returns.
+  The Prototyper itself never calls the gate and never starts the Developer. Route here only when unresolved Key Unknowns warrant it; never for production implementation.
 model: "@task"
 tools: [read, grep, glob, edit, write, bash]
 ---
