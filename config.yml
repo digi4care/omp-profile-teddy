@@ -1,6 +1,6 @@
-# Topology metadata for the omp-topology installer.
+# Profile metadata for the omp-profile installer.
 name: teddy
-version: 1.0.1
+version: 2.0.0
 description: >-
   Six-domain digital product studio with Teddy-derived planning practices:
   the main session routes work across product-strategy, engineering, QA,

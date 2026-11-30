@@ -1,9 +1,23 @@
 # Changelog
 
-All notable changes to the `teddy` topology are documented here. The format
+All notable changes to the `teddy` profile package are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-this topology adheres to
+this profile adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2026-11-30
+
+### Changed
+
+- **Breaking:** migrated to the v0.4 standalone package source contract. The
+  repository root is now the installer source root: `config.yml`, this
+  `CHANGELOG.md`, and the `agent/` payload moved from `profile/` to the
+  repository root, where GitHub sources read them.
+- Install from a repository checkout with `--source .` (previously
+  `--source ./profile`), or use the GitHub remote source
+  `github:digi4care/omp-profile-teddy`.
+- Only `agent/` is installed; `README.md`, `CHANGELOG.md`, and `docs/` remain
+  at the repository root outside the installed payload.
 
 ## [1.0.1] - 2026-11-25
 
