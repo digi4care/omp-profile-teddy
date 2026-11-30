@@ -75,7 +75,7 @@ Initialize docs/project/milestones/00-project-bootstrapping.md with:
 A compact index of upcoming and completed milestones. Detailed requirements, guidelines, and slices live in each milestone document (`docs/project/milestones/`). Entries are ordered by priority (milestone numbers are stable IDs, not execution order); the next milestone is the first planned entry with all dependencies completed, and multiple milestones may be in progress concurrently when their boundaries do not overlap.
 
 ### [Project Bootstrapping](milestones/00-project-bootstrapping.md)
-- **Status:** `PLANNED`
+- **Status:** `Planned`
 - **Goal:** Establish runtime, testing, quality gates, CI/CD, and project tooling infrastructure.
 - **Depends On:** None
 - **Specs:** None

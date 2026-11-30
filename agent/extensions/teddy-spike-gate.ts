@@ -13,9 +13,10 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
  *   summary to the user via `ctx.ui.confirm`. Approval moves the spike into
  *   the `continuation` status: the main session may dispatch the Prototyper
  *   Documentation → Conclusion continuation, but direct writes stay scoped to
- *   the prototype directory. Denial is terminal for that spike — the model
- *   must stop and wait for new user direction, and cannot reset the denial by
- *   re-approving or re-beginning the same slice. Gate state is revalidated
+ *   the prototype directory. Denial is terminal for that spike — it cannot be
+ *   reset by re-approving or re-beginning the same slice — but it lifts the
+ *   direct write/edit gate, so unrelated and newly directed work is writable
+ *   again. Gate state is revalidated
  *   after the UI prompt resolves, so a denial recorded by an overlapping
  *   approve call always wins over a later-completing approval prompt. Without
  *   an interactive UI the decision is denied.
@@ -29,9 +30,12 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
  * this log is a minimal session record, not an immutable audit trail.
  *
  * Deliberate limits (this is a workflow guard, NOT a security sandbox):
- * - Only direct OMP `write`/`edit` tool calls are intercepted. Bash, Eval,
- *   apply_patch, LSP writes, and nested helpers (subagents, eval `agent()`)
- *   are NOT covered and can write anywhere — human review stays authoritative.
+ * - Only direct OMP `write`/`edit` tool calls are intercepted. For `edit`
+ *   calls in hashline form, every `[PATH#TAG]` source header and every `MV`
+ *   destination in the patch is validated; malformed or unverifiable targets
+ *   are rejected. Bash, Eval, apply_patch, LSP writes, and nested helpers
+ *   (subagents, eval `agent()`) are NOT covered and can write anywhere —
+ *   human review stays authoritative.
  * - The guard trusts the gate state, not the content of any write.
  */
 
@@ -62,6 +66,41 @@ const sessions = new Map<string, GateSessionState>();
 
 function prototypeDir(cwd: string, scopeSlug: string): string {
 	return path.resolve(cwd, "spikes", "prototypes", scopeSlug);
+}
+
+/** Hashline section header on its own line: `[PATH#TAG]`. */
+const HASHLINE_HEADER_PATTERN = /^\[([^#\]]+)#([^\]]+)\]$/;
+/** Hashline move line on its own line: `MV <destination>`. */
+const HASHLINE_MV_PATTERN = /^MV[ \t]+(\S+)[ \t]*$/;
+
+/**
+ * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
+ * source header and each `MV` destination. Lines that look like a target but
+ * cannot be parsed (a bracketed non-header line, an `MV` line without a
+ * destination, an empty header path) are reported as malformed so the caller
+ * can reject targets it cannot verify.
+ */
+function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
+	const targets: string[] = [];
+	const malformed: string[] = [];
+	for (const line of patch.split("\n")) {
+		const header = HASHLINE_HEADER_PATTERN.exec(line);
+		if (header) {
+			const target = header[1].trim();
+			if (target) targets.push(target);
+			else malformed.push(line.trim());
+			continue;
+		}
+		const mv = HASHLINE_MV_PATTERN.exec(line);
+		if (mv) {
+			targets.push(mv[1]);
+			continue;
+		}
+		if (/^\[[^\n]*\]$/.test(line) || /^MV([ \t]|$)/.test(line)) {
+			malformed.push(line.trim());
+		}
+	}
+	return { targets, malformed };
 }
 
 function persist(pi: ExtensionAPI, sessionId: string, state: GateSessionState): void {
@@ -132,7 +171,10 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 
 		const state = sessions.get(ctx.sessionManager.getSessionId());
 		const current = state?.current;
-		if (!current || current.status === "approved") return;
+		// "approved" lifts the gate for the Developer handoff. "denied" is
+		// terminal for the slice — begin/approve refuse to restart it — but the
+		// write gate is released so unrelated and newly directed work proceeds.
+		if (!current || current.status === "approved" || current.status === "denied") return;
 
 		const input = event.input as Record<string, unknown>;
 		const candidates: string[] = [];
@@ -141,6 +183,15 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 			for (const value of input.paths) {
 				if (typeof value === "string") candidates.push(value);
 			}
+		}
+		// Hashline edit form: the patch in `input.input` carries one or more
+		// `[PATH#TAG]` source headers plus optional `MV` destinations; every one
+		// of them is a write target that must stay inside the prototype dir.
+		const malformed: string[] = [];
+		if (typeof input.input === "string") {
+			const parsed = parseHashlineTargets(input.input);
+			candidates.push(...parsed.targets);
+			malformed.push(...parsed.malformed);
 		}
 
 		const allowedRoot = prototypeDir(ctx.cwd, current.scopeSlug);
@@ -152,20 +203,22 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 		const spikeState =
 			current.status === "active"
 				? `TeDDy spike "${current.sliceId}" is active`
-				: current.status === "continuation"
-					? `TeDDy spike "${current.sliceId}" was approved but its Prototyper Documentation → Conclusion continuation has not been reported complete`
-					: `TeDDy spike "${current.sliceId}" was DENIED by the user and is terminal`;
+				: `TeDDy spike "${current.sliceId}" was approved but its Prototyper Documentation → Conclusion continuation has not been reported complete`;
 		const guidance =
 			current.status === "active"
 				? "Keep spike work inside the prototype directory, or finish the spike and call teddy_spike_gate approve before writing implementation files."
-				: current.status === "continuation"
-					? "Keep continuation work inside the prototype directory. Once the Documentation → Conclusion continuation returns, call teddy_spike_gate conclude before writing implementation files."
-					: "Do not retry implementation writes for this spike. Stop and wait for new user direction.";
+				: "Keep continuation work inside the prototype directory. Once the Documentation → Conclusion continuation returns, call teddy_spike_gate conclude before writing implementation files.";
 
-		if (candidates.length === 0) {
+		if (candidates.length === 0 && malformed.length === 0) {
 			return {
 				block: true,
 				reason: `${spikeState}; blocked a ${event.toolName} call with no verifiable target path. ${guidance}`,
+			};
+		}
+		if (malformed.length > 0) {
+			return {
+				block: true,
+				reason: `${spikeState}; blocked a ${event.toolName} call with malformed or unverifiable target(s): ${malformed.join(", ")}. ${guidance}`,
 			};
 		}
 		const outside = candidates.filter(target => !isAllowed(target));
@@ -183,7 +236,7 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 		name: "teddy_spike_gate",
 		label: "TeDDy Spike Gate",
 		description:
-			"TeDDy Prototyper spike lifecycle gate. 'begin' starts one active spike and limits direct write/edit calls to spikes/prototypes/<scopeSlug>/ until approval. 'approve' presents the spike artifact and summary to the user for an explicit go/no-go; approval lets the main session dispatch the Prototyper Documentation → Conclusion continuation while direct writes stay scoped to the prototype directory. 'conclude' reports that continuation has returned and lifts the write gate for the Developer handoff. A denial is terminal for that spike. Direct writes only — Bash/Eval/subagent writes are not covered by this gate.",
+			"TeDDy Prototyper spike lifecycle gate. 'begin' starts one active spike and limits direct write/edit calls to spikes/prototypes/<scopeSlug>/ until approval. 'approve' presents the spike artifact and summary to the user for an explicit go/no-go; approval lets the main session dispatch the Prototyper Documentation → Conclusion continuation while direct writes stay scoped to the prototype directory. 'conclude' reports that continuation has returned and lifts the write gate for the Developer handoff. A denial is terminal for that spike — it cannot be restarted — but lifts the direct write/edit gate for unrelated and newly directed work. Direct writes only — Bash/Eval/subagent writes are not covered by this gate.",
 		loadMode: "essential",
 		approval: "read",
 		parameters: z.object({

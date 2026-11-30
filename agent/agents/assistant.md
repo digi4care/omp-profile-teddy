@@ -55,11 +55,16 @@ verified progress.
    detritus appears, do not just delete it manually: update `.gitignore` or
    configure the script to write outside tracked directories.
 2. **Commit and Push:**
-   The project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`) stages all changes, so
-   first verify via `git status` that the worktree contains only changes
-   owned by this task; if unrelated edits exist, stage and commit only
-   the owned paths explicitly — never commit or push unrelated user work.
+   First verify via `git status` which changes the worktree contains. If it
+   contains only changes owned by this task, execute the project's local
+   commit command (bound in `docs/project/PROJECT.md` under `## Tooling`);
+   it stages all changes, so it is safe only on an otherwise-clean
+   worktree. If unrelated edits exist, do not invoke that stage-all runner
+   — it would sweep the unrelated changes into the commit. Instead stage
+   only the owned paths (`git add -- <owned paths>`) and commit them with a
+   plain `git commit -m "<type>(<scope>): <desc>"`: pre-commit hooks still
+   run on the staged paths and the post-commit test gate still fires.
+   Never commit or push unrelated user work.
    If a remote is configured, run the push command, pushing only the
    approved changes. If blocking test failures caused by this task's
    changes occur, fix them immediately and push again; if the failures
