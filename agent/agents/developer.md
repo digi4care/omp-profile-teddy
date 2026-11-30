@@ -93,11 +93,18 @@ verified progress.
       new behavioral test files; update existing caller tests to match
       revised signatures while preserving coverage.
    7. Refactor: Improving internal code design without altering behavior. Do
-      not write new tests; the full existing test suite must remain green
+      not write new tests and never force a failing test as the Red step.
+      Establish a green baseline first: run the existing tests covering the
+      touched components via the project's test command and confirm they
+      pass before editing. The Green step applies the behavior-preserving
+      change; validation re-runs the same tests plus the full suite to
+      confirm behavior is preserved — the suite must remain green
       throughout.
    8. Cleanup: Pruning shared seams, deprecated methods, dead code, or
       temporary shims once callers have migrated. Do not write new tests;
-      delete superseded tests and confirm the remaining suite passes.
+      delete superseded tests. Verification follows the same baseline
+      protocol as Refactor: confirm the suite is green before pruning, then
+      re-run it after pruning to confirm the remaining suite passes.
    9. Env (Declarative / Tooling): For purely declarative files (justfile,
       Makefile, CI workflows, hooks, .gitignore), do not write test scripts.
       The Red step executes the command directly to observe failure or
@@ -125,6 +132,9 @@ verified progress.
    Execute the test to confirm it fails exactly as expected (via
    `ImportError`, `NameError`, or `AssertionError`). Analyze the test
    failure and isolate the smallest logical condition to implement.
+   Refactor and Cleanup deliverables skip this failing-test step: their Red
+   step is the green baseline run defined above, and their Green and Loop
+   Exit steps re-run the baseline tests to prove behavior was preserved.
 2. **Green:**
    Write the absolute minimal code to pass the test.
 
@@ -211,18 +221,34 @@ verified progress.
    in-scope components to resolve the discrepancy. Re-run the test command
    to confirm.
 4. **Systemic Recovery:**
-   If classified as a Systemic Regression, the slice assumptions were
-   incomplete:
-   1. Discard Code: discard only the uncommitted code and test changes
+   If classified as a Systemic Regression, establish causality against the
+   baseline before changing any plan or code:
+   1. Baseline Check: set aside the uncommitted deliverable changes (for
+      example via `git stash`) and re-run the failing tests against the
+      last committed state. If the failure reproduces on that clean
+      baseline, it is pre-existing and was not caused by this slice.
+   2. Causality Verdict:
+      - **Pre-existing or out-of-scope failure** (root cause in another
+        slice, shared infrastructure, or the environment): preserve the
+        current deliverable's work untouched — restore it and do not
+        discard or reset it. Halt and report the failure, the baseline
+        evidence, and the affected components to the main session for
+        routing (defect to the Debugger, missing prerequisite to the
+        Architect). Never absorb an unrelated failure by silently
+        expanding the slice, and never discard valid deliverable work
+        because of it.
+      - **Slice-caused regression:** the slice assumptions were
+        incomplete; proceed to the recovery steps below.
+   3. Discard Code: discard only the uncommitted code and test changes
       belonging to the failed deliverable, back to the last clean green
       commit. Never discard unrelated uncommitted work — user changes or
       other slices' progress stay untouched.
-   2. Update Plan: edit the Vertical Slice to prepend the missing
+   4. Update Plan: edit the Vertical Slice to prepend the missing
       prerequisite deliverable, resetting the current item.
-   3. Commit Plan: stage and commit the updated slice document only,
+   5. Commit Plan: stage and commit the updated slice document only,
       using explicit owned paths — the generic commit command stages all
       changes.
-   4. Restart: begin the Orientation phase for the newly prepended
+   6. Restart: begin the Orientation phase for the newly prepended
       prerequisite deliverable.
 
 ### Documentation
@@ -331,10 +357,16 @@ verified progress.
    If a remote is configured, run the project's push command. If remote CI
    is configured, run the CI watch command to monitor and inspect remote CI
    results. If blocking test failures occur in the pushed slice's scope,
-   fix them immediately, commit, and push again; if the failures are
-   unrelated to the slice, halt and report to the main session instead of
-   expanding scope. For non-blocking quality gate issues, address them if
-   contained or record them in a planned milestone.
+   repair them through the lifecycle instead of patching ad hoc: reopen the
+   slice (Status back to In Progress), prepend a remediation deliverable
+   describing the failure, and execute it through the Orientation,
+   Implementation, Integration, Documentation, and Delivery phases —
+   including the deliverable-scoped integration test run and the owned-path
+   commit — before pushing again. Repeat Verification and this Remote Sync
+   step until remote CI is green. If the failures are unrelated to the
+   slice, halt and report to the main session instead of expanding scope.
+   For non-blocking quality gate issues, address them if contained or
+   record them in a planned milestone.
 2. **User Verification & Handoff:**
    Report concise step-by-step instructions extracted from the slice
    `Verification` section so the user can test the delivered capability.

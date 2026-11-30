@@ -220,9 +220,21 @@ verified progress.
    unrelated; if unrelated edits exist, stage and commit only the owned
    paths explicitly — never commit or push unrelated user work. If a
    remote is configured, run the push command. If blocking
-   test failures occur in the fix's scope, fix them immediately and push
-   again; if the failures are unrelated to the fix, halt and hand off per
-   the Investigation phase instead of expanding scope. For non-blocking
+   test failures occur in the fix's scope, do not patch and repush ad
+   hoc — reopen the case and repeat the applicable gates:
+   1. Reopen the Case File: set its status back to `Unresolved`, record
+      the new failing evidence under Investigation History, and reopen or
+      add the affected Discrepancies and Causal Model entries.
+   2. Re-diagnose and correct the fix within the case's scope.
+   3. Re-run the applicable verification before repushing: the original
+      production-targeting MRE, the sandbox replica proof (rebuilt if the
+      fix changed), and the project's test command. Repeat the Production
+      Verification and Closure step so the status transitions and recorded
+      production evidence reflect the corrected fix.
+   4. Commit the corrected owned paths explicitly and push again.
+
+   If the failures are unrelated to the fix, halt and hand off per the
+   Investigation phase instead of expanding scope. For non-blocking
    quality gate issues, address them if contained or record them in a
    planned milestone.
 5. **Handoff and Completion:**

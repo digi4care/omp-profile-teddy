@@ -111,9 +111,12 @@ verified progress.
 7. **Finalize Slices:**
    Write each slice's `Impact` map and `Deliverables` from the Impact
    Analysis findings. For every key unknown, record a one-line Design
-   Sensitivity stating how the design reacts to each resolution. Populate
-   `Component Docs` with the previously created or edited design docs for
-   every component in the slice's `Impact` section.
+   Sensitivity stating how the design reacts to each resolution, and
+   classify the unknown: a technical unknown is a spike candidate for the
+   Prototyper; a domain, business, policy, or scope unknown is for the user
+   to resolve via the main session — never the Prototyper.
+   Populate `Component Docs` with the previously created or edited design
+   docs for every component in the slice's `Impact` section.
 8. **Finalize Milestone:**
    Edit the active milestone document to link all created slice documents as
    an unbolded markdown checkbox list under `Slices`, and polish all
@@ -140,19 +143,25 @@ verified progress.
    detritus appears, do not just delete it manually: update `.gitignore`
    or configure the script to write outside tracked directories.
 2. **Commit and Push:**
-   Execute the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`). The commit command
-   stages all changes, so first verify via `git status` that the worktree
-   contains only changes owned by this task; if unrelated edits exist,
-   stage and commit only the owned paths explicitly — never commit or
-   push unrelated user work. If a remote is configured, run the push
-   command.
+   First verify via `git status` which changes the worktree contains. If it
+   contains only changes owned by this task, execute the project's local
+   commit command (bound in `docs/project/PROJECT.md` under `## Tooling`);
+   it stages all changes, so it is safe only on an otherwise-clean
+   worktree. If unrelated edits exist, do not invoke that stage-all runner
+   — it would sweep the unrelated changes into the commit. Instead stage
+   only the owned paths (`git add -- <owned paths>`) and commit them with a
+   plain `git commit -m "<type>(<scope>): <desc>"`: pre-commit hooks still
+   run on the staged paths and the post-commit test gate still fires.
+   Never commit or push unrelated user work. If a remote is configured,
+   run the push command.
 3. **Handoff:**
    Report an overview of the drafted milestone slices and their dependency
    order, with start instructions for the foundational slice. If independent
    slices can run in parallel, provide instructions for each slice and note
    that parallel slices must run in separate workspaces. Route to the
-   Prototyper if the target slice contains unresolved Key Unknowns;
+   Prototyper only if the target slice contains unresolved technical Key
+   Unknowns; unresolved domain, business, policy, or scope unknowns go back
+   to the user via the main session for resolution before any handoff;
    otherwise route directly to the Developer. The launch itself stays with
    the main session.
 
@@ -171,7 +180,9 @@ verified progress.
   Developer via the main session.
 - Material technical uncertainty that blocks commitment is escalated as a
   spike candidate for the Prototyper via the main session — never resolved
-  by guessing.
+  by guessing. Domain, business, policy, or scope unknowns are never handed
+  to the Prototyper: present them to the user for resolution via the main
+  session before the design is finalized.
 - Material decisions outside the approved direction — product behavior,
   scope, external dependencies, lasting-consequence architecture choices —
   go to the main session instead of being decided silently.

@@ -125,10 +125,13 @@ per-deliverable gate; the project runner command in
 
 ## 6. Subagents
 
-Subagents are leaves: they receive a complete brief, execute their slice,
-and report concisely. Spawning is bounded by `task.maxRecursionDepth: 2`
-(main session → lifecycle role → leaf worker). The Prototyper spawns no
-leaf workers — the spike flow needs no nested delegation — and is
-dispatched by the main session in two runs around the gate (see §4).
-Workers never spawn further agents, never run builds or full test suites
-mid-flight, and never touch files outside their assigned slice.
+The main session dispatches lifecycle roles as subagents with a complete
+brief; each executes its assigned slice and reports concisely. A lifecycle
+role may spawn generic `task` leaf workers for bounded slices within its
+own assignment, as its role prompt permits; the Prototyper spawns no leaf
+workers — the spike flow needs no nested delegation — and is dispatched by
+the main session in two runs around the gate (see §4). Leaf workers receive
+a complete brief, execute their slice, and report concisely. They never
+spawn further agents, never run builds or full test suites mid-flight, and
+never touch files outside their assigned slice. Spawning is bounded by
+`task.maxRecursionDepth: 2` (main session → lifecycle role → leaf worker).
