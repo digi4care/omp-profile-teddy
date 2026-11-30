@@ -212,32 +212,52 @@ verified progress.
    script and replica proof in `spikes/debug/<scope-slug>/` and link them
    from the Case File.
 4. **Commit and Push:**
-   Run the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`) to commit the changes
-   owned by this case — the Case File, preserved MRE, replica proof, and
-   any approved direct fix. The commit command stages all changes, so
-   first verify via `git status` that the worktree contains nothing
-   unrelated; if unrelated edits exist, stage and commit only the owned
-   paths explicitly — never commit or push unrelated user work. If a
+   Commit the changes owned by this case — the Case File, preserved MRE,
+   replica proof, and any approved direct fix. First verify via
+   `git status` which changes the worktree contains. If it contains only
+   owned changes, run the project's local commit command (bound in
+   `docs/project/PROJECT.md` under `## Tooling`); it stages all changes,
+   so it is safe only on an otherwise-clean worktree. If unrelated edits
+   exist — staged, unstaged, or untracked — do not invoke that stage-all
+   runner. Instead stage only the owned paths explicitly, including any
+   new owned files: `git add -- <owned paths>`; then make a path-limited
+   commit: `git commit --only -m "<type>(<scope>): <desc>" -- <owned
+   paths>`. The `--only` commit records only the named paths and excludes
+   every unrelated pre-staged entry, leaving the rest of the index
+   exactly as found; never follow the staging with a plain `git commit`,
+   which records the entire index and sweeps unrelated pre-staged files
+   into the commit. Pre-commit hooks still run and the post-commit test
+   gate still fires. If a safe owned-only commit is not possible — e.g.
+   an applicable hook stages unrelated files, or the owned changes cannot
+   be expressed as a path list — halt and report to the main session
+   instead of committing. Never commit or push unrelated user work. If a
    remote is configured, run the push command. If blocking
    test failures occur in the fix's scope, do not patch and repush ad
    hoc — reopen the case and repeat the applicable gates:
    1. Reopen the Case File: set its status back to `Unresolved`, record
       the new failing evidence under Investigation History, and reopen or
       add the affected Discrepancies and Causal Model entries.
-   2. Re-diagnose and correct the fix within the case's scope.
-   3. Re-run the applicable verification before repushing: the original
-      production-targeting MRE, the sandbox replica proof (rebuilt if the
-      fix changed), and the project's test command. Once the corrected
-      MRE and the project's test command pass green, set the Case File
-      status from `Unresolved` to
-      `Resolved (Pending Production Verification)` — this transition
-      happens before, and never waits on, production verification. Only
-      then repeat the Production Verification and Closure step so the
-      recorded production evidence reflects the corrected fix; set the
-      status to `Closed` only once that production verification is
-      recorded.
-   4. Commit the corrected owned paths explicitly and push again.
+   2. Re-diagnose the root cause and determine the corrected fix within
+      the case's scope. Do not apply the corrected fix yet: return
+      through the Alignment phase — present the revised diagnosis and
+      proposed fix via Summary Presentation and obtain explicit user
+      approval via the Approval Gate — before touching production code
+      again.
+   3. Apply the approved corrected fix, then re-run the applicable
+      verification before repushing: the original production-targeting
+      MRE, the sandbox replica proof (rebuilt if the fix changed), and
+      the project's test command. Once the corrected MRE and the
+      project's test command pass green, set the Case File status from
+      `Unresolved` to `Resolved (Pending Production Verification)` —
+      this transition happens before, and never waits on, production
+      verification. Only then repeat the Production Verification and
+      Closure step so the recorded production evidence reflects the
+      corrected fix; set the status to `Closed` only once that
+      production verification is recorded.
+   4. Commit the corrected owned paths with the same safe procedure as
+      above — stage the owned paths explicitly (including any new owned
+      files), then `git commit --only -m "<type>(<scope>): <desc>" --
+      <owned paths>` — and push again.
 
    If the failures are unrelated to the fix, halt and hand off per the
    Investigation phase instead of expanding scope. For non-blocking
