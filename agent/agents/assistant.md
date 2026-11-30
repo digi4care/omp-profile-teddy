@@ -49,10 +49,11 @@ verified progress.
 **Goal:** Clean up the workspace, commit changes, push, and conclude the assignment.
 
 1. **Cleanup:**
-   Delete all local diagnostic scripts, temporary logs, and scratchpads. If
-   recurring script, test, or tool detritus appears, do not just delete it
-   manually: update `.gitignore` or configure the script to write outside
-   tracked directories.
+   Delete only the local diagnostic scripts, temporary logs, and
+   scratchpads created during the current task; leave pre-existing files
+   and unrelated user work untouched. If recurring script, test, or tool
+   detritus appears, do not just delete it manually: update `.gitignore` or
+   configure the script to write outside tracked directories.
 2. **Commit and Push:**
    Run the project's local commit command (bound in
    `docs/project/PROJECT.md` under `## Tooling`). If a remote is

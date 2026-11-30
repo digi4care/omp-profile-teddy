@@ -25,20 +25,32 @@ TeDDy has exactly these six roles. There are no domain charters.
 ## 2. Phase gates
 
 - The pathfinder's phase sequence is fixed. Discovery questions and
-  classification proposals go to the user; no scope is invented.
+  classification proposals go to the user; no scope is invented. Behavioral
+  changes are never implemented before explicit user approval at the
+  Alignment gate.
 - The architect's design is approved by the user before implementation
   starts; architecture artifacts live under `docs/architecture/`.
-- The prototyper works only inside `spikes/prototypes/<scope-slug>/`. The
-  main session runs it in two dispatches: the first covers Triage →
-  Prototyping → Alignment and returns the artifact path and evidence; the
-  main session obtains explicit user approval of the spike artifact via
-  the gate at that Alignment point, then dispatches the continuation for
-  Documentation → Conclusion before any Developer handoff (see §4).
+- The prototyper's spike work stays inside
+  `spikes/prototypes/<scope-slug>/`; only the approved continuation may
+  update the assigned slice and component docs (creating missing component
+  docs from the template). The main session runs it in two dispatches: the
+  first covers Triage → Prototyping → Alignment and returns the artifact
+  path and evidence; the main session obtains explicit user approval of
+  the spike artifact via the gate at that Alignment point, then dispatches
+  the continuation for Documentation → Conclusion and calls the gate's
+  `conclude` once it returns, before any Developer handoff (see §4).
 - The developer implements one atomic deliverable at a time, Red → Green
   → Refactor, with the project's full test command green at the
-  Integration and Verification gates.
+  Integration and Verification gates. It works only on an existing
+  approved slice — a missing slice stops and routes back to the main
+  session, never gets created and implemented unapproved — and systemic
+  recovery discards only the failed deliverable's uncommitted changes,
+  never unrelated work.
 - The debugger never fixes production code before an isolated sandbox
-  replica reproduces the failure and verifies the proposed fix.
+  replica reproduces the failure and verifies the proposed fix, and never
+  before explicit user approval at the Alignment gate. The original
+  production-targeting MRE is preserved for the handoff, and the case
+  stays Unresolved until the production fix is verified.
 - The assistant executes only clearly bounded tactical work; material
   product, architecture, or process decisions return to the main session.
 
@@ -79,12 +91,18 @@ wrapping the Prototyper handoff in two dispatches:
 - `approve(sliceId, artifactPath, summary)` — called by the main session
   after it has read and reviewed the returned artifact. Presents the
   spike artifact and summary for user confirmation at the Alignment
-  point. Approval ends the gate; the main session then dispatches the
-  Prototyper continuation for Documentation → Conclusion, and only after
-  that continuation returns may it hand off to the Developer. Denial is
+  point. Approval moves the gate into its continuation state and lifts
+  nothing yet; the main session then dispatches the Prototyper
+  continuation for Documentation → Conclusion. Denial is
   terminal for that spike — stop before Documentation/Conclusion and any
   Developer handoff, preserve the evidence, and wait for new user
   direction.
+- `conclude(sliceId)` — called by the main session only after the
+  Documentation → Conclusion continuation has returned. Records the
+  returned continuation, lifts the write gate, and only then may the
+  main session hand off to the Developer. The Prototyper never calls the
+  gate — `begin`, `approve`, and `conclude` all stay with the main
+  session.
 
 Gate state is per OMP session and is not inherited by child sessions. The
 extension's direct write/edit hook is therefore a guardrail only in the

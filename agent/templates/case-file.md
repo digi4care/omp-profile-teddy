@@ -1,8 +1,8 @@
 # Bug: {{Bug Title}}
-- **Status:** Unresolved
-- **Milestone:** [link]
+- **Status:** [Unresolved | Resolved (Pending Production Verification) | Closed]
+- **Milestone:** [link | None]
 - **Vertical Slice:** [link]
-- **Specs:** [links]
+- **Specs:** [links | None]
 
 ## Symptoms
 Expected vs. actual behavior and minimal reproduction steps.
@@ -33,6 +33,9 @@ Continuously log diagnostic attempts and findings in chronological order:
 ## Solution
 ### Root Cause
 Summary of the verified root cause and whether the fix was directly applied to production code or proven in the sandbox replica.
+
+### Verification
+Evidence that the fix resolves the bug in the real environment, not only in the sandbox replica: the reproduction steps re-run against production (or the closest production-equivalent environment), with the observed outcomes. Move the case to `Resolved (Pending Production Verification)` once the fix lands; mark it `Closed` only after production verification is recorded here.
 
 ### Affected Components
 Direct upstream callers, downstream dependencies, or shared contracts affected by the fix:

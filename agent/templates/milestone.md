@@ -1,7 +1,7 @@
 # Milestone: {{Milestone Title}}
 - **Status:** [Planned | In Progress | Completed]
 - **Depends On:** [None | links]
-- **Specs:** [links]
+- **Specs:** [links | None]
 
 ## Motivation
 The Why: Problem definition, customer motivation, and measurable value delivered by this milestone.

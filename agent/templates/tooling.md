@@ -11,7 +11,7 @@ Every project should expose these standard commands through its chosen runner (`
 | Command | Behavioral Contract |
 | --- | --- |
 | `test` | Runs the configured test runner unfiltered (e.g., `pytest` configured via `testpaths` in `pyproject.toml`). |
-| `commit` | Local-only gate: stages all changes, runs fast pre-commit auto-fixers, re-stages fixes, and commits *without* `--no-verify` with a single-line Conventional Commit message (`"<type>(<scope>): <description>"`). The unskippable post-commit hook runs the full suite and reverts on failure. |
+| `commit` | Local-only gate: stages all changes, runs fast pre-commit auto-fixers, re-stages fixes, and commits *without* `--no-verify` with a single-line Conventional Commit message (`"<type>(<scope>): <description>"`). The post-commit hook (not skipped by `--no-verify`) runs the full suite and reverts on failure; the blocking CI test suite remains the enforcement of record. |
 | `push` | Rebases on upstream and pushes (`git pull --rebase && git push`). Deferred to session Conclusion. |
 | `ci-watch` | Resolves pushed `HEAD` (or explicit commit/base), waits through registration lag, watches all triggered workflows, and attributes blocking failures against the nearest run-bearing ancestor (failing safe on unknown conclusion or job-less base; non-blocking failures never block). |
 | `logs` | Fetches logs for a run ID (`--log-failed`, or filtered by step substring), stripping timestamps, ANSI escapes, and `##[group]` noise. |
@@ -43,7 +43,7 @@ test *args:
 
 # Stage all changes, run pre-commit auto-fix pass, and commit locally
 commit msg:
-    uv run python scripts/tooling/commit.py "{{msg}}"
+    uv run python scripts/tooling/commit.py {{quote(msg)}}
 
 # Rebase and push local commits to remote
 push:
@@ -56,12 +56,14 @@ ci-watch *args:
 
 # Extract sanitized CI logs for a run ID (and optional step substring)
 logs run step="":
-    uv run python scripts/tooling/ci_logs.py "{{run}}" "{{step}}"
+    uv run python scripts/tooling/ci_logs.py {{quote(run)}} {{quote(step)}}
 
 # Push probe script, dispatch debug workflow, and print probe output
 probe reason:
-    uv run python scripts/tooling/probe.py "{{reason}}"
+    uv run python scripts/tooling/probe.py {{quote(reason)}}
 ```
+
+Wrap every recipe parameter interpolated into a shell command in `{{quote(param)}}` (never bare `"{{param}}"`) so quotes, spaces, and `$()` in user input cannot break or inject into the recipe shell. Keep variadic `*args` unquoted — word splitting is the intended behavior there.
 
 ### Example `probe.sh` Contract
 

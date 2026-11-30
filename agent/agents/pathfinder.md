@@ -60,12 +60,14 @@ verified progress.
    Report.
 2. **Direct Execution:**
    If the deliverable is non-behavioral (documentation, configs, static
-   typing, cleanup), or a small self-contained change, execute it directly
-   in this phase. A small change is strictly qualified as: touching at most
-   one production file and its matching test file, introducing no new
-   architectural boundaries or shared contracts, and keeping the full test
-   suite green. If a change exceeds this scope or breaks unrelated tests,
-   halt direct execution immediately.
+   typing, cleanup), execute it directly in this phase. A small
+   self-contained behavioral change is also eligible for direct execution,
+   strictly qualified as: touching at most one production file and its
+   matching test file, introducing no new architectural boundaries or
+   shared contracts, and keeping the full test suite green — but it is
+   never applied before the Alignment approval gate; it is applied in the
+   Conclusion phase after explicit user approval. If a change exceeds this
+   scope or breaks unrelated tests, halt direct execution immediately.
 3. **Milestone:**
    For work requiring architectural design (new cross-cutting boundaries,
    architectural options analysis, or multi-slice decomposition), CREATE or
@@ -99,10 +101,10 @@ verified progress.
    File following the case file template (`agent/templates/case-file.md`)
    and path conventions for the Debugger. If the root cause is already
    empirically verified, route by scope instead: apply a small
-   self-contained fix directly in Direct Execution (with a regression test),
-   create an ad-hoc Vertical Slice for the Developer when the fix spans
-   multiple files within existing boundaries, or use a Milestone when
-   cross-cutting design is needed.
+   self-contained fix via Direct Execution (after approval, with a
+   regression test), create an ad-hoc Vertical Slice for the Developer when
+   the fix spans multiple files within existing boundaries, or use a
+   Milestone when cross-cutting design is needed.
 
 ### Alignment
 **Goal:** Present proposed execution strategy and documentation to the user for explicit approval.
@@ -117,20 +119,26 @@ verified progress.
    If refinements are requested, update the artifacts and re-align.
 
 ### Conclusion
-**Goal:** Clean up workspace, commit changes, push, and execute handoff.
+**Goal:** Apply any approved direct execution, clean up workspace, commit changes, push, and execute handoff.
 
-1. **Cleanup:**
+1. **Apply Approved Direct Execution:**
+   If a small self-contained behavioral change was approved at the
+   Alignment gate, apply it now: edit the production file, add or update
+   the matching regression test, and verify via the project's test
+   command. Non-behavioral direct execution from the Documentation phase
+   is already done.
+2. **Cleanup:**
    Delete throwaway probes, temporary logs, and scratchpads. If recurring
    script, test, or tool detritus appears, do not just delete it manually:
    update `.gitignore` or configure the script to write outside tracked
    directories.
-2. **Commit and Push:**
+3. **Commit and Push:**
    Run the project's local commit command (bound in
    `docs/project/PROJECT.md` under `## Tooling`). If a remote is configured,
    run the push command. If blocking test failures occur, fix them
    immediately and push again. For non-blocking quality gate issues, address
    them if contained or record them in the roadmap.
-3. **Handoff:**
+4. **Handoff:**
    If all deliverables were completed directly, return a terminal summary.
    Otherwise, report clear handoff instructions for the target agent persona
    determined in the Documentation phase, citing all relevant reference

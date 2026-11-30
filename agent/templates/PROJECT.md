@@ -17,7 +17,7 @@ Defines the high-level artifact lifecycle and conventions for project management
 - **Archiving Policy:** When and how completed artifacts are archived or deleted.
 
 ## Tooling
-Project automation is exposed through a thin command runner (`justfile` recommended; see [docs/templates/tooling.md](docs/templates/tooling.md)), with multi-step logic living in `scripts/` (subject to all quality gates) rather than `spikes/` or `tests/`. Agents bind to these exact commands:
+Project automation is exposed through a thin command runner (`justfile` recommended; see [tooling.md](../templates/tooling.md)), with multi-step logic living in `scripts/` (subject to all quality gates) rather than `spikes/` or `tests/`. Agents bind to these exact commands:
 
 | Command                                 | Purpose                                                           |
 | --------------------------------------- | ----------------------------------------------------------------- |
@@ -38,7 +38,7 @@ The project release lifecycle:
 3. **Version Bump:** Update the project manifest version field.
 4. **Approval Gate:** Present release notes and version bump for user approval.
 5. **Commit:** Commit version bump with `chore(release): bump version to <version>`.
-6. **Tag:** Create and push annotated tag `git tag -a v<version> -m "v<version>"`.
+6. **Tag:** Create and push the annotated tag: `git tag -a v<version> -m "v<version>" && git push origin v<version>`.
 7. **Publish:** Publish release assets or GitHub Release.
 
 ## Templates

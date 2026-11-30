@@ -32,16 +32,11 @@ verified progress.
    your task to prevent logic and test duplication. If a Case File, MRE
    script, or Prototype is linked in context, inspect them to understand
    runtime reality.
-3. **Plan Initialization / Audit:**
-   If no slice exists, create one following the vertical slice template
-   (`agent/templates/vertical-slice.md`) and path conventions informed by
-   discovery findings, linking any reference files, scanning all entry
-   points, execution modes, and code paths where the target behavior or
-   replaced mechanism occurs, placing Interface first (or preceded only by
-   prerequisite Env), followed by Harness and Wiring as the tracer bullet,
-   and run the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`) to version control the new
-   plan.
+3. **Plan Audit:**
+   If no slice exists, do not proceed: stop and report to the main session
+   that the work needs an approved Vertical Slice first (routed to the
+   Pathfinder or Architect). Never create and implement an unapproved
+   slice yourself.
 
    If a slice already exists, audit target components (and, for new
    capabilities replacing inline behavior, any sibling surfaces or execution
@@ -217,8 +212,10 @@ verified progress.
 4. **Systemic Recovery:**
    If classified as a Systemic Regression, the slice assumptions were
    incomplete:
-   1. Discard Code: discard all uncommitted code and test changes back to
-      the last clean green commit.
+   1. Discard Code: discard only the uncommitted code and test changes
+      belonging to the failed deliverable, back to the last clean green
+      commit. Never discard unrelated uncommitted work — user changes or
+      other slices' progress stay untouched.
    2. Update Plan: edit the Vertical Slice to prepend the missing
       prerequisite deliverable, resetting the current item.
    3. Commit Plan: run the local commit command for the updated slice

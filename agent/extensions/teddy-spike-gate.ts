@@ -10,13 +10,16 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
  * - `begin(sliceId, scopeSlug)` starts a spike and scopes direct `write`/`edit`
  *   tool calls to `spikes/prototypes/<scopeSlug>/`.
  * - `approve(sliceId, artifactPath, summary)` shows the spike artifact and its
- *   summary to the user via `ctx.ui.confirm`. Approval means the main session
- *   may dispatch the Prototyper Documentation → Conclusion continuation; the
- *   Developer handoff and implementation writes are allowed only after that
- *   continuation returns. Denial is terminal for that spike — the model must
- *   stop and wait for new user direction, and cannot reset the denial by
+ *   summary to the user via `ctx.ui.confirm`. Approval moves the spike into
+ *   the `continuation` status: the main session may dispatch the Prototyper
+ *   Documentation → Conclusion continuation, but direct writes stay scoped to
+ *   the prototype directory. Denial is terminal for that spike — the model
+ *   must stop and wait for new user direction, and cannot reset the denial by
  *   re-approving or re-beginning the same slice. Without an interactive UI the
  *   decision is denied.
+ * - `conclude(sliceId)` records that the Documentation → Conclusion
+ *   continuation has returned. Only then does the spike become `approved`,
+ *   lifting the direct write/edit gate so the Developer handoff can proceed.
  *
  * The latest gate decision is persisted with `pi.appendEntry` and replayed on
  * session start/branch/tree, so a resumed session keeps its gate state. The
@@ -35,7 +38,7 @@ const CUSTOM_TYPE = "dev.teddy.spike-gate";
 /** Lowercase slug: alphanumerics separated by single `.`/`_`/`-`; no `..`, no slashes. */
 const SCOPE_SLUG_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 
-type GateStatus = "active" | "denied" | "approved";
+type GateStatus = "active" | "denied" | "continuation" | "approved";
 
 interface GateRecord {
 	sliceId: string;
@@ -70,7 +73,10 @@ function isGateRecord(value: unknown): value is GateRecord {
 	return (
 		typeof record.sliceId === "string" &&
 		typeof record.scopeSlug === "string" &&
-		(record.status === "active" || record.status === "denied" || record.status === "approved") &&
+		(record.status === "active" ||
+			record.status === "denied" ||
+			record.status === "continuation" ||
+			record.status === "approved") &&
 		typeof record.decidedAt === "string"
 	);
 }
@@ -144,11 +150,15 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 		const spikeState =
 			current.status === "active"
 				? `TeDDy spike "${current.sliceId}" is active`
-				: `TeDDy spike "${current.sliceId}" was DENIED by the user and is terminal`;
+				: current.status === "continuation"
+					? `TeDDy spike "${current.sliceId}" was approved but its Prototyper Documentation → Conclusion continuation has not been reported complete`
+					: `TeDDy spike "${current.sliceId}" was DENIED by the user and is terminal`;
 		const guidance =
 			current.status === "active"
 				? "Keep spike work inside the prototype directory, or finish the spike and call teddy_spike_gate approve before writing implementation files."
-				: "Do not retry implementation writes for this spike. Stop and wait for new user direction.";
+				: current.status === "continuation"
+					? "Keep continuation work inside the prototype directory. Once the Documentation → Conclusion continuation returns, call teddy_spike_gate conclude before writing implementation files."
+					: "Do not retry implementation writes for this spike. Stop and wait for new user direction.";
 
 		if (candidates.length === 0) {
 			return {
@@ -171,13 +181,15 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 		name: "teddy_spike_gate",
 		label: "TeDDy Spike Gate",
 		description:
-			"TeDDy Prototyper spike lifecycle gate. 'begin' starts one active spike and limits direct write/edit calls to spikes/prototypes/<scopeSlug>/ until approval. 'approve' presents the spike artifact and summary to the user for an explicit go/no-go before the main session dispatches the Prototyper Documentation → Conclusion continuation; the Developer handoff is allowed only after that continuation returns. A denial is terminal for that spike. Direct writes only — Bash/Eval/subagent writes are not covered by this gate.",
+			"TeDDy Prototyper spike lifecycle gate. 'begin' starts one active spike and limits direct write/edit calls to spikes/prototypes/<scopeSlug>/ until approval. 'approve' presents the spike artifact and summary to the user for an explicit go/no-go; approval lets the main session dispatch the Prototyper Documentation → Conclusion continuation while direct writes stay scoped to the prototype directory. 'conclude' reports that continuation has returned and lifts the write gate for the Developer handoff. A denial is terminal for that spike. Direct writes only — Bash/Eval/subagent writes are not covered by this gate.",
 		loadMode: "essential",
 		approval: "read",
 		parameters: z.object({
 			action: z
-				.union([z.literal("begin"), z.literal("approve")])
-				.describe("begin: start a spike. approve: ask the user to approve the spike artifact."),
+				.union([z.literal("begin"), z.literal("approve"), z.literal("conclude")])
+				.describe(
+					"begin: start a spike. approve: ask the user to approve the spike artifact. conclude: report that the approved spike's Documentation → Conclusion continuation has returned.",
+				),
 			sliceId: z.string().min(1).describe("Identifier of the vertical slice this spike de-risks."),
 			scopeSlug: z
 				.string()
@@ -212,22 +224,26 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 						true,
 					);
 				}
-				if (current?.status === "active") {
+				if (current && (current.status === "active" || current.status === "continuation")) {
 					if (current.sliceId === params.sliceId) {
 						return textResult(
-							`Spike "${params.sliceId}" is already active; direct writes are limited to ${prototypeDir(ctx.cwd, current.scopeSlug)}${path.sep}.`,
+							current.status === "active"
+								? `Spike "${params.sliceId}" is already active; direct writes are limited to ${prototypeDir(ctx.cwd, current.scopeSlug)}${path.sep}.`
+								: `Spike "${params.sliceId}" is approved and its Prototyper Documentation → Conclusion continuation is pending; direct writes are limited to ${prototypeDir(ctx.cwd, current.scopeSlug)}${path.sep} until teddy_spike_gate conclude reports the continuation returned.`,
 							{ action: "begin", ...current },
 						);
 					}
 					return textResult(
-						`Spike "${current.sliceId}" is still active. Only one spike may be active at a time: finish it with teddy_spike_gate approve, or wait for user direction before starting "${params.sliceId}".`,
+						current.status === "active"
+							? `Spike "${current.sliceId}" is still active. Only one spike may be active at a time: finish it with teddy_spike_gate approve, or wait for user direction before starting "${params.sliceId}".`
+							: `Spike "${current.sliceId}" is still in its Documentation → Conclusion continuation. Report it with teddy_spike_gate conclude before starting "${params.sliceId}".`,
 						{ action: "begin", sliceId: params.sliceId, activeSliceId: current.sliceId },
 						true,
 					);
 				}
 				if (current?.status === "approved" && current.sliceId === params.sliceId) {
 					return textResult(
-						`Spike "${params.sliceId}" is already approved; the main session may dispatch the Prototyper Documentation → Conclusion continuation (Developer handoff only after it returns). No new begin is needed.`,
+						`Spike "${params.sliceId}" is approved and its Documentation → Conclusion continuation has returned; the Developer handoff may proceed. No new begin is needed.`,
 						{ action: "begin", ...current },
 					);
 				}
@@ -241,6 +257,26 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 				return textResult(
 					`Spike "${params.sliceId}" is now active. Direct write/edit calls are limited to ${prototypeDir(ctx.cwd, scopeSlug)}${path.sep} until the user approves the spike via teddy_spike_gate approve.`,
 					{ action: "begin", ...record },
+				);
+			}
+
+			if (params.action === "conclude") {
+				if (!current || current.sliceId !== params.sliceId || current.status !== "continuation") {
+					return textResult(
+						`No spike "${params.sliceId}" is waiting for continuation completion. 'conclude' is valid only after the user approved the spike and before the Developer handoff; check the current gate state.`,
+						{ action: "conclude", sliceId: params.sliceId },
+						true,
+					);
+				}
+				const record: GateRecord = {
+					...current,
+					status: "approved",
+					decidedAt: new Date().toISOString(),
+				};
+				persist(pi, sessionId, { ...state, current: record });
+				return textResult(
+					`Documentation → Conclusion continuation for spike "${params.sliceId}" reported complete. Direct write/edit gating is lifted; the Developer handoff may proceed.`,
+					{ action: "conclude", ...record },
 				);
 			}
 
@@ -263,7 +299,9 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 			}
 			if (!current || current.sliceId !== params.sliceId || current.status !== "active") {
 				return textResult(
-					`No active spike "${params.sliceId}" to approve. Call teddy_spike_gate begin first and produce the spike artifact before requesting approval.`,
+					current?.sliceId === params.sliceId && current.status === "continuation"
+						? `Spike "${params.sliceId}" is already approved and its Documentation → Conclusion continuation is pending; call teddy_spike_gate conclude once it returns instead of re-approving.`
+						: `No active spike "${params.sliceId}" to approve. Call teddy_spike_gate begin first and produce the spike artifact before requesting approval.`,
 					{ action: "approve", sliceId: params.sliceId },
 					true,
 				);
@@ -303,7 +341,7 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 
 			const record: GateRecord = {
 				...current,
-				status: approved ? "approved" : "denied",
+				status: approved ? "continuation" : "denied",
 				artifactPath: resolvedArtifact,
 				summary,
 				decidedAt,
@@ -323,7 +361,7 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 				);
 			}
 			return textResult(
-				`Spike "${params.sliceId}" approved by the user. The main session may now dispatch the Prototyper Documentation → Conclusion continuation for slice "${params.sliceId}"; hand off to the Developer only after that continuation returns.`,
+				`Spike "${params.sliceId}" approved by the user. The main session may now dispatch the Prototyper Documentation → Conclusion continuation for slice "${params.sliceId}". Direct write/edit calls remain limited to the prototype directory until the continuation returns and is reported via teddy_spike_gate conclude; hand off to the Developer only after that.`,
 				{ action: "approve", ...record },
 			);
 		},

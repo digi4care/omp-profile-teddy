@@ -1,7 +1,7 @@
 # Component Design: {{Component Name}}
 - **Status:** [Planned | Implemented | Refactoring]
 - **Classification:** [Core Domain | Core Inbound Port | Core Outbound Port | Core Service | Core Utility | Inbound Adapter | Outbound Adapter | Test Driver | Test Observer | Test Setup]
-- **Source:** [`src/path/to/file.ext`](/src/path/to/file.ext)
+- **Source:** `src/path/to/file.ext` (repository-relative path; if linked, use a path relative to this document's location, never a root-absolute `/src/...` link)
 
 ## Purpose
 1-2 sentences summarizing the core responsibility, strategic intent, and boundary role of this component, avoiding leaky implementation details.

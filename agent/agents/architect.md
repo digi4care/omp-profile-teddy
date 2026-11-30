@@ -33,7 +33,10 @@ verified progress.
    Compare existing implementations against specification documents
    (`docs/project/specs/`) to identify functional gaps or divergences.
    Resolve divergences via As-Built Alignment by updating specifications and
-   design docs to match reality.
+   design docs to match reality — but only for intentional, verified design
+   decisions. Never rewrite a specification to excuse an unexplained defect
+   or missing behavior: record it as a bug report (a Case File for the
+   Debugger via the main session) and keep the specification intact.
 4. **Options Analysis:**
    Identify viable architectural patterns, favoring layered abstractions
    such as Coordinators and Application Services over leaky direct
