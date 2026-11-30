@@ -1,10 +1,20 @@
 # Migratieverslag: TeDDy-lifecycle voor het teddy-profiel
 
-**Status: package 3.0.1 lokaal gereed (2026-11-30), niet gepubliceerd.
-Na de lokale 3.0.0-migratie is licentie-attributie (AGPL-3.0) toegevoegd
-als 3.0.1 (§8). De registratie is naar de nieuwe GitHub-bron omgezet, maar
-het geïnstalleerde payload is nog 2.0.0 en gebruikt de oude
-domeinroutering.**
+**Status 3.0.1 (2026-11-30): gepubliceerd en geïnstalleerd. Na de lokale
+3.0.0-migratie is licentie-attributie (AGPL-3.0) toegevoegd als 3.0.1
+(§8). Package 3.0.1 is gepubliceerd op origin/main (commit
+`3dfa915672fd949534519d0c1dbd6a2c61f746c2`) en via
+`omp-profile update --install-id omp-teddy --version 3.0.1` geïnstalleerd
+op `omp-teddy`; de actieve `config.yml` is handmatig gereconcilieerd
+(`task.autoParallel: on`), `config.yml.new` is verwijderd en
+`status`/`doctor` rapporteren gezond. Beads-slices `teddy-7jj.6` en
+`teddy-7jj.7` zijn gesloten.**
+
+**Status 4.0.0 (2026-11-30): lokaal, ongepubliceerd. Het profiel is
+lokaal omgezet naar een getrouwe port van upstream TeDDy op de
+vastgelegde commit (§9). De wijzigingen staan op branch
+`feat/teddy-faithful-omp-port`, ongecommitteerd en niet gepubliceerd; er
+is geen live-update — de installatie `omp-teddy` draait nog 3.0.1.**
 
 
 Dit document was oorspronkelijk een voorstel voor de herinrichting van het
@@ -16,9 +26,10 @@ open staat. Het blijvende ontwerp staat in `docs/PROFILE-DESIGN.md`.
 
 De pakketwijzigingen zijn lokaal doorgevoerd; er is geen commit/push gedaan.
 Tijdens het aanmaken van de deferred Beads-slice is per ongeluk een
-`omp-profile update` uitgevoerd. De registratie en installatie wijzen nu naar
-de nieuwe GitHub-bron, maar die serveert nog versie 2.0.0; de geïnstalleerde
-agents zijn dus nog de oude domeinagenten, niet deze lokale migratie.
+`omp-profile update` uitgevoerd, waardoor de registratie en installatie naar
+de nieuwe GitHub-bron wezen terwijl die nog versie 2.0.0 serveerde. Dat
+voorval is later opgelost: 3.0.1 is op die bron gepubliceerd en op
+`omp-teddy` geïnstalleerd (§6).
 
 - **Lifecycle-agenten** onder `agent/agents/`: `pathfinder.md`,
   `architect.md`, `prototyper.md`, `developer.md`, `debugger.md`,
@@ -67,6 +78,10 @@ agent/                                      enige geïnstalleerde payload
     vertical-slice.md          debug-case.md             completion-report.md
 ```
 
+Deze structuur is die van 3.0.0/3.0.1; de 4.0.0-port heeft de charters
+verwijderd en de zes eigen templates vervangen door de tien
+upstream-templates (§9).
+
 De pakketstructuur zelf voldeed al aan het contract (repositoryroot als
 installatiebron; alleen `agent/` installeert) en is niet verplaatst.
 
@@ -99,56 +114,65 @@ De uitvoering liep via Beads-epic `teddy-7jj` met zes slices:
 | `teddy-7jj.3` | Lifecycle-artefacttemplates toevoegen | Uitgevoerd: `agent/templates/` |
 | `teddy-7jj.4` | README en package metadata afstemmen | Uitgevoerd: README, `config.yml`, `CHANGELOG.md`, `docs/` |
 | `teddy-7jj.5` | Standalone package valideren | Uitgevoerd — `list --source .` en dry-run-installatie geslaagd; geen live installatie |
-| `teddy-7jj.6` | Bestaande installatie bijwerken na publicatie 3.0.1 | **Uitgesteld** — registratie staat al op de nieuwe bron; wacht op release 3.0.1 |
+| `teddy-7jj.6` | Bestaande installatie bijwerken na publicatie 3.0.1 | **Gesloten** — 3.0.1 gepubliceerd op origin/main (commit `3dfa915672fd949534519d0c1dbd6a2c61f746c2`) en geïnstalleerd op `omp-teddy` |
+| `teddy-7jj.7` | Licentie-attributie (AGPL-3.0) toevoegen | **Gesloten** — `LICENSE`, `agent/LICENSES/AGPL-3.0.txt` en NOTICE toegevoegd; versie 3.0.1 (§8) |
 
 ## 6. Bron- en registratie-omzetting
 
 De oude bron is uit de registratie verwijderd. De gebruiker koos ervoor geen
-verdere installatie-update te doen totdat 3.0.0 op de nieuwe bron beschikbaar
-is. De lokale payload is dus nog niet op het bestaande doelprofiel geïnstalleerd.
+verdere installatie-update te doen totdat de migratie op de nieuwe bron
+beschikbaar was. Inmiddels is 3.0.1 gepubliceerd en op het bestaande
+doelprofiel geïnstalleerd.
 
-**Huidige, geverifieerde status:**
+**Huidige, geverifieerde status (na publicatie 3.0.1):**
 
 - Install-ID `omp-teddy`, doelprofiel `teddy`,
   `/home/digi4care/.omp/profiles/teddy/agent`.
-- De registratiebron is nu `github:digi4care/omp-profile-teddy`;
+- De registratiebron is `github:digi4care/omp-profile-teddy`;
   `github:digi4care/omp-topologies` staat niet meer als bron geregistreerd.
-- De nieuwe GitHub-bron serveert nog **2.0.0** met de oude
-  zes-domeinbeschrijving. De geïnstalleerde `agent/agents/` bevat nog de zes
-  oude domeinagenten. De lokale 3.0.0-migratie is dus nog niet geïnstalleerd.
-- `omp-profile status --install-id omp-teddy` rapporteerde
-  `up-to-date`; `omp-profile doctor --install-id omp-teddy` rapporteerde
-  `ok`.
-- Een eerdere preview van 2.0.0 liet zien dat de update `config.yml.new`
-  zou publiceren terwijl de actieve config behouden blijft. Voer vóór de
-  latere 3.0.1-update opnieuw een dry-run uit; gebruik geen
-  `--config-merge` of `--config-replace` zonder aparte toestemming.
+- De bron dient **3.0.1** op origin/main (commit
+  `3dfa915672fd949534519d0c1dbd6a2c61f746c2`); de installatie `omp-teddy`
+  is via `omp-profile update --install-id omp-teddy --version 3.0.1`
+  bijgewerkt. Het geïnstalleerde payload bevat de zes lifecycle-agenten
+  en de licentiebestanden (`LICENSE`, `agent/LICENSES/AGPL-3.0.txt`,
+  `agent/NOTICE.md`).
+- De installer liet de actieve `config.yml` ongemoeid en maakte een
+  `config.yml.new`-kandidaat; die is handmatig gereconcilieerd
+  (`task.autoParallel: on` overgenomen) en verwijderd. Er is geen
+  `--config-merge` of `--config-replace` gebruikt.
+- `omp-profile status --install-id omp-teddy` en
+  `omp-profile doctor --install-id omp-teddy` rapporteren gezond op het
+  gepubliceerde commit. Beads-slices `teddy-7jj.6` en `teddy-7jj.7` zijn
+  gesloten.
 
-De huidige bron is aangepast tijdens het aanmaken van Beads-slice `.6`:
-shell-substitutie voerde de ingesloten CLI-opdracht uit voordat de versie
-3.0.0 beschikbaar was. De status is nagekeken; de gebruiker heeft gevraagd
-de registratie op de nieuwe bron te laten staan en pas na publicatie opnieuw
-bij te werken.
+Historisch voorval (opgelost): de huidige bron is aangepast tijdens het
+aanmaken van Beads-slice `.6` — shell-substitutie voerde de ingesloten
+CLI-opdracht uit voordat versie 3.0.0 beschikbaar was, waardoor de
+registratie en installatie toen naar een bron met nog 2.0.0 wezen. De
+gebruiker koos de registratie te laten staan en pas na publicatie opnieuw
+bij te werken; dat is met de 3.0.1-publicatie en -installatie alsnog
+gebeurd.
 
 Vervolgstappen:
 
 1. Lokale package-validatie is afgerond via `teddy-7jj.5`.
-2. Publiceer 3.0.1 op `github:digi4care/omp-profile-teddy`
-   (commit/push valt buiten dit traject).
-3. Voer daarna voor de bestaande installatie
-   `omp-profile update --install-id omp-teddy --version 3.0.1` uit. Controleer
-   eerst de dry-run en daarna de registry en targetstatus. Beads-slice
-   `teddy-7jj.6` staat hiervoor uitgesteld.
+2. Publicatie van 3.0.1 op `github:digi4care/omp-profile-teddy` en de
+   update van `omp-teddy` naar 3.0.1 zijn uitgevoerd (`teddy-7jj.6`,
+   gesloten).
+3. De 4.0.0-port staat klaar op branch `feat/teddy-faithful-omp-port`;
+   publicatie daarvan en een latere live-update vallen buiten dit
+   traject.
 
 ## 7. Grenzen van dit traject
 
-- Geen commit of push.
-- Geen installatie van de lokale 3.0.0-payload in het actieve profiel
-  uitgevoerd.
-- Geen config-merge of config-replace; de actieve gebruikersconfig is niet
-  door dit traject bewust overschreven.
-- De geregistreerde bron is al omgezet; de huidige target bevat nog niet de
-  lokale TeDDy-lifecyclemigratie.
+- De 3.0.0- en 4.0.0-wijzigingen zijn zonder commit/push doorgevoerd; de
+  3.0.1-publicatie op origin/main is de enige push in dit dossier (§6).
+- De 4.0.0-port is niet in het actieve profiel geïnstalleerd; `omp-teddy`
+  draait 3.0.1.
+- Geen config-merge of config-replace; de actieve gebruikersconfig is bij
+  de 3.0.1-update handmatig gereconcilieerd, niet overschreven.
+- De geregistreerde bron is omgezet en dient inmiddels 3.0.1; de
+  4.0.0-payload staat alleen lokaal.
 
 ## 8. Licentie-attributie (3.0.1)
 
@@ -167,5 +191,66 @@ lokaal en zonder commit/push:
 - **README**: bijpassende licentie- en attributiesectie toegevoegd.
 - **Versie** `3.0.0` → `3.0.1` in `config.yml` en `CHANGELOG.md`; de
   release- en updateverwijzingen in README en dit verslag zijn op 3.0.1
-  gezet. De lokale 3.0.1 is nog niet gepubliceerd; registratie en
-  live-target zijn ongewijzigd.
+  gezet. 3.0.1 is inmiddels gepubliceerd op origin/main (commit
+  `3dfa915672fd949534519d0c1dbd6a2c61f746c2`) en geïnstalleerd op
+  `omp-teddy` (§6).
+
+## 9. Getrouwe TeDDy-port (4.0.0)
+
+Na 3.0.1 is het profiel omgezet naar een getrouwe port van de upstream
+TeDDy-methode op commit `1ab9230e00f04f7716309c069d768566813724a9`. De
+wijzigingen staan lokaal op branch `feat/teddy-faithful-omp-port`,
+ongecommitteerd en niet gepubliceerd; de live-installatie is niet
+aangeraakt en draait nog 3.0.1:
+
+- **Rollen:** de zes agents onder `agent/agents/` zijn herschreven vanuit
+  de upstream rolprompts (`src/teddy_executor/resources/config/prompts/`).
+  De fasen, volgorde, stapdetails en goedkeuringspoorten zijn behouden;
+  alleen OMP-tool-aanroepen, routering via de hoofdsessie, OMP-native
+  planreview en de `teddy_spike_gate`-toolinterface zijn aangepast.
+- **Charters verwijderd:** de zes domeincharters onder `agent/skills/`
+  zijn verwijderd. Het waren een OMP-specifieke toevoeging, geen onderdeel
+  van TeDDy; er komen geen vervangers.
+- **Templates vervangen:** de zes eigen 3.x-templates zijn vervangen door
+  de tien upstream-templates onder `agent/templates/` (`PROJECT.md`,
+  `ARCHITECTURE.md`, `milestone.md`, `specification-document.md`,
+  `component-design.md`, `vertical-slice.md`, `case-file.md`,
+  `tooling.md`, `pre-commit.md`, `ci.md`). Projectartefacten volgen de
+  upstream-conventies `docs/project/` en `docs/architecture/`;
+  bootstrapping is expliciet en met voorbeeldweergave, nooit stil
+  overschrijvend.
+- **Spike-gate:** nieuwe extensie `agent/extensions/teddy-spike-gate.ts`
+  met de custom tool `teddy_spike_gate` (`begin`/`approve`). De
+  hoofdsessie is de enige aanroeper: zij roept `begin` aan vóór de eerste
+  dispatch van de Prototyper-subagent, waarna directe
+  OMP-`write`/`edit`-aanroepen in die sessie worden begrensd tot
+  `spikes/prototypes/<scope-slug>/`. De hoofdsessie zorgt vóór `begin`
+  dat de toegewezen slice al bestaat; een ontbrekende slice wordt in een
+  eerdere artefactfase aangemaakt, niet door de eerste
+  Prototyper-dispatch. Na terugkeer van de eerste dispatch (Triage →
+  Prototyping → Alignment) leest en beoordeelt de hoofdsessie het
+  artefact en roept zij `approve` aan via `ctx.ui.confirm` op het
+  Alignment-punt. Alleen een expliciete goedkeuring leidt tot een
+  vervolgdispatch voor Documentation → Conclusion; pas als die
+  vervolgdispatch terugkeert staat een overdracht aan de developer toe.
+  Weigering is definitief voor die spike en stopt vóór
+  Documentation/Conclusion en de developer; het bewijs blijft bewaard.
+  De gate-status is per OMP-sessie en wordt niet overgeërfd door
+  kind-sessies — de write/edit-hook bewaakt alleen de sessie die de gate
+  bezit; de Prototyper-subagent (die zelf de gate nooit aanroept en geen
+  leaf-workers spawnt) wordt gestuurd door zijn prompt en de overdracht
+  via de hoofdsessie. De gate dekt alleen directe gestructureerde writes
+  — shell, eval en helperprocessen zijn expliciet geen harde
+  beveiligingsgrens.
+- **Kwaliteitspoorten als projectartefacten:** pre-commit- en
+  CI-inrichting zijn projectartefacten die uit de templates worden
+  opgebouwd (Milestone 0 of expliciete adoptie); de profielinstallatie
+  configureert ze niet automatisch.
+- **Verificatie:** Developer en Debugger draaien per deliverable de
+  volledige testsuite via het projectcommando (Integration- en
+  Verification-fase), conform upstream; dit vervangt de 3.x-regel
+  "alleen gefocuste tests".
+- **Config:** in `agent/config.yml` zijn de modelrollen `qa-model` en
+  `design-model` verwijderd; `task` en `engineering-model` blijven.
+- **Versie:** `3.0.1` → `4.0.0` in `config.yml` en `CHANGELOG.md`; README,
+  ontwerprecord en NOTICE bijgewerkt.

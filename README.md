@@ -1,156 +1,185 @@
-# Teddy Profile
+# teddy — OMP-profiel (TeDDy-port)
 
-Lifecycle-first orchestration profile for OMP, derived from the TeDDy
-method. The main session routes work across six lifecycle roles —
-`pathfinder`, `architect`, `prototyper`, `developer`, `debugger`, and
-`assistant` — while six domain charters (product strategy, engineering, QA,
-design, content, marketing) remain available as autoloaded expertise that
-supports those roles. Subagent spawning is bounded by
-`task.maxRecursionDepth: 2` (main → lifecycle agent → leaf worker).
+OMP-profielpakket dat de TeDDy-werkwijze (Test-Driven Development met een
+vaste set rollen, roadmap-artefacten en spike-proces) als agents, regels,
+templates en een spike-gate-extensie in OMP installeert.
 
-Current package version: **3.0.1** (see [`CHANGELOG.md`](CHANGELOG.md)).
+Dit is een getrouwe port van upstream TeDDy op commit
+`1ab9230e00f04f7716309c069d768566813724a9`
+([github.com/atte500/TeDDy](https://github.com/atte500/TeDDy)). De zes
+rolagents volgen de upstream rolprompts met hun fasen, volgorde,
+stapdetails en goedkeuringspoorten; alleen OMP-tool-aanroepen, routering
+via de hoofdsessie, OMP-native planreview en de
+`teddy_spike_gate`-toolinterface zijn aangepast. De TeDDy-runtime en
+harnas zijn geen onderdeel van dit profiel.
 
-## Who it is for
+## Licentie en herkomst
 
-Choose Teddy when you want lifecycle order with explicit human control:
-intent and scope are clarified and approved before build, technical design
-and spikes run only on defined triggers, slices are built test-first, and
-defects are fixed at the root cause with regression tests. Small, clear
-chores skip the ceremony and go straight to the `assistant` role.
+Dit profiel is een port van TeDDy en valt onder de GNU Affero General
+Public License v3.0. Zie `LICENSE` (repositoryroot),
+`agent/LICENSES/AGPL-3.0.txt` (volledige licentietekst) en
+`agent/NOTICE.md` (bronvermelding). De upstream-bron en vastgelegde
+commit staan in `agent/NOTICE.md`.
 
-Choose a sibling profile instead — `digital-product-studio` or
-`digital-product-studio-plus`, separate profile repositories — if you want
-the same studio routing with different scope-guard and planning weight.
+## Voorwaarden
 
-## How it works
+- OMP met profielondersteuning (install/update via `omp profile`).
+- Een project met een testrunner; de projectcommando's staan in
+  `docs/project/PROJECT.md` onder `## Tooling` en worden door de agents
+  gebruikt voor alle test-, commit- en push-stappen.
 
-- **Routing by lifecycle role** — new or ambiguous ideas go to
-  `pathfinder` (intent, scope, success criteria); approved direction that
-  needs technical design goes to `architect`; material uncertainty blocking
-  commitment goes to `prototyper` (bounded spike); approved slices are built
-  by `developer` (test-first Red-Green-Refactor); defects go to `debugger`
-  (reproduce, root-cause, regression test); small clear chores go to
-  `assistant`. Cross-role decomposition and integration stay with the main
-  session (`agent/RULES.md`).
-- **Shortcuts and approvals** — small, clear, low-risk work may skip
-  Pathfinder and spikes; user approval is required for material scope,
-  direction, or hard-to-reverse choices. These prompts instruct that
-  behavior; they do not technically enforce it.
-- **Expertise, not phases** — the six domain charters under
-  `agent/skills/` are autoloaded by the lifecycle roles that need them
-  (the explicit mapping is in `agent/RULES.md`). OMP resolves each
-  `autoloadSkills` name against the parent session's skills and injects it
-  before the child's first prompt; unknown names are ignored. There is no
-  automatic inheritance or dynamic skill loading beyond this mechanism.
-- **Artifacts** — lifecycle work products follow the templates under
-  `agent/templates/`: `requirements-brief.md`, `architecture-contract.md`,
-  `spike-report.md`, `vertical-slice.md`, `debug-case.md`, and
-  `completion-report.md`. Template use is conditional and proportionate.
+## Installatie
 
-## Relationship to TeDDy
-
-This profile is **derived from** the TeDDy method: it adopts the lifecycle
-roles, the test-first discipline, and the approval boundaries as prompt
-prescriptions. It is **not** the full TeDDy harness: there is no immutable
-session history, no plan reviewer, no technical TDD enforcement, and no CI
-gate. The agents' prompts instruct that behavior; nothing in the profile
-technically enforces it.
-
-## License
-
-This profile is licensed under the GNU Affero General Public License v3.0
-— see [`LICENSE`](LICENSE). It is an adaptation of the TeDDy method
-(<https://github.com/atte500/TeDDy>, pinned commit
-`1ab9230e00f04f7716309c069d768566813724a9`), modified for OMP on
-2026-11-30. This profile is not an official TeDDy release and is not
-affiliated with or endorsed by the upstream project. The installed
-payload carries the same license text and attribution notice at
-[`agent/LICENSES/AGPL-3.0.txt`](agent/LICENSES/AGPL-3.0.txt) and
-[`agent/NOTICE.md`](agent/NOTICE.md).
-
-## Installation
-
-Prerequisite: the `omp-profile` CLI — see the
-[installer repository](https://github.com/digi4care/omp-profile-installer)
-for install instructions. Run these commands from the repository root,
-which is the installer source root. `config.yml` defines no default
-profile, so pass your own.
-
-```sh
-# Preview the planned changes first
-omp-profile install --profile teddy \
-  --source . \
-  --target-profile teddy --dry-run
-
-# Install for real
-omp-profile install --profile teddy \
-  --source . \
-  --target-profile teddy
+```bash
+omp profile install github:digi4care/omp-profile-teddy
 ```
 
-To install from GitHub instead of a local checkout, use the remote source
-`github:digi4care/omp-profile-teddy` in place of `--source .`.
+De repositoryroot is de bron; alleen de map `agent/` wordt geïnstalleerd
+(zie `PACKAGE-CONTRACT.md`).
 
-Optionally pass `--alias <name>` to create an executable wrapper that
-launches OMP with the target profile, or `--agent-dir <path>` instead of
-`--target-profile` to install into an explicit agent directory.
+## Hoe TeDDy werkt
 
-## Updating
+TeDDy kent zes rollen met vaste fase-workflows. De hoofdsessie routeert
+werk op artefact en fase — niet op domeinwoord — naar één van deze rollen:
 
-Update an existing installation by its install ID. `status` reports source
-freshness; confirm the version in this repository's `config.yml` before
-updating. For 3.0.1, wait until it has been published at
-`github:digi4care/omp-profile-teddy`, then preview the update:
+| Rol | Fasen | Wanneer |
+|---|---|---|
+| `pathfinder` | Triage → Discovery → Documentation → Alignment → Conclusion | Werk classificeren; roadmap bijhouden; domeinvragen aan de gebruiker |
+| `architect` | Exploration → Design → Alignment → Conclusion | Contract-first Ports & Adapters-ontwerp; mijlpalen en slices |
+| `prototyper` | Triage → Prototyping → Alignment → Documentation → Conclusion | Onzekerheden empirisch onderzoeken in `spikes/prototypes/<scope-slug>/` |
+| `developer` | Orientation → Implementation → Integration → Documentation → Delivery → Verification → Conclusion | Eén atomaire deliverable tegelijk, TDD, continuous green |
+| `debugger` | Reproduction → Investigation → Alignment → Conclusion | Case file, MRE, causaal model, replica-bewijs vóór de fix |
+| `assistant` | Execution → Alignment → Conclusion | Tactisch eenmalig werk |
 
-```sh
-omp-profile status --install-id <install-id>
-omp-profile update --install-id <install-id> \
-  --source github:digi4care/omp-profile-teddy --version 3.0.1 --dry-run
-```
+Vaste poorten in het proces:
 
-Review the preview, then repeat without `--dry-run` to update.
+- Ontwerpen gaan pas na gebruikersgoedkeuring naar implementatie; die
+  goedkeuring verloopt via de OMP-native planreview van de hoofdsessie.
+- Een spike werkt uitsluitend in `spikes/prototypes/<scope-slug>/` en
+  levert empirisch bewijs. De hoofdsessie opent de gate vóór de eerste
+  Prototyper-dispatch (Triage → Prototyping → Alignment), reviewt het
+  teruggeleverde artefact en vraagt op dat Alignment-punt expliciete
+  gebruikersgoedkeuring. Pas na goedkeuring volgt een vervolgdispatch
+  voor Documentation → Conclusion; pas als die terugkeert gaat het werk
+  naar de developer.
+- De developer draait per deliverable de volledige testsuite via het
+  projectcommando. De rol-prompts schrijven dit continuous-green-gedrag
+  voor; het profiel dwingt het niet technisch af.
+- De debugger repareert geen productiecode voordat een geïsoleerde
+  replica de fout reproduceert en de voorgestelde fix verifieert.
+- Pre-commit-hooks en CI zijn projectartefacten die uit de meegeleverde
+  templates worden opgebouwd (Milestone 0 of expliciete adoptie); de
+  profielinstallatie configureert ze niet automatisch.
 
-`omp-profile update --source <new-source>` changes the registered source only
-after a successful update. The installer's default config-candidate behavior
-preserves an existing user-edited active config; review any `config.yml.new`
-candidate separately. Do not use `--config-merge` or `--config-replace`
-without intending to change the active config.
+## Artefacten
 
-## Limitations and non-goals
+Projectartefacten volgen de upstream-conventies:
 
-- Spawning is bounded to main → lifecycle agent → leaf worker
-  (`task.maxRecursionDepth: 2`); only lifecycle agents may spawn generic
-  `task` workers, and only within their assigned role and scope
-  (`agent/RULES.md`).
-- Model routes in `agent/config.yml` are machine-specific; adjust them when
-  applying the overlay on another machine.
-- Worktree isolation applies only when an assignment explicitly requests it
-  (`agent/config.yml`).
-- Architecture work is conditional, not a default gate: small,
-  well-understood changes skip the Architect entirely
-  (`agent/agents/architect.md`).
-- The profile does not technically enforce TDD, approvals, or TeDDy harness
-  features (see *Relationship to TeDDy*).
-- Only `agent/` is installed; `README.md`, `CHANGELOG.md`, `LICENSE`, and
-  `docs/` remain at the repository root outside the installed payload (an
-  identical license copy and the attribution notice ship inside `agent/`).
+- `docs/project/PROJECT.md` — visie, principes, roadmap, tooling.
+- `docs/project/milestones/MM-<slug>.md` — mijlpalen met slices.
+- `docs/project/slices/MM-SS-<slug>.md` — verticale slices.
+- `docs/project/debugging/NN-<slug>.md` — case files.
+- `docs/project/specs/<name>.md` — specificaties.
+- `docs/project/releases/v<version>.md` — releases.
+- `docs/architecture/` — ARCHITECTURE.md plus BOUNDARY/LAYER/TYPE-docs.
+- `spikes/prototypes/<scope-slug>/`, `spikes/debug/<scope-slug>/` —
+  geïsoleerd spike- en probeerwerk.
 
-## Package files
+De tien upstream-templates staan in `agent/templates/` (`PROJECT.md`,
+`ARCHITECTURE.md`, `milestone.md`, `specification-document.md`,
+`component-design.md`, `vertical-slice.md`, `case-file.md`, `tooling.md`,
+`pre-commit.md`, `ci.md`). Bootstrappen in een project is expliciet en
+met voorbeeldweergave — bestaande bestanden worden nooit stil
+overschreven.
 
-The repository root is the installer source root: it contains this
-human-facing README, the manifest `config.yml`, one `CHANGELOG.md`, the
-`agent/` payload, and profile-specific design records in `docs/`. Pass
-`--source .` from the repository root; only `agent/` is installed.
+## Planreview, extensies en de grens van de spike-gate
 
-- [`config.yml`](config.yml) — package manifest metadata and description
-- [`CHANGELOG.md`](CHANGELOG.md) — the package's single changelog, beside the manifest
-- [`LICENSE`](LICENSE) — GNU Affero General Public License v3.0
-- [`agent/RULES.md`](agent/RULES.md) — top-level orchestration policy
-- [`agent/config.yml`](agent/config.yml) — task and model-role overlay
-- [`agent/agents/`](agent/agents/) — lifecycle-role agent definitions
-- [`agent/skills/`](agent/skills/) — domain charters autoloaded as expertise
-- [`agent/templates/`](agent/templates/) — lifecycle artifact templates
-- [`agent/LICENSES/AGPL-3.0.txt`](agent/LICENSES/AGPL-3.0.txt) — installed copy of the license text
-- [`agent/NOTICE.md`](agent/NOTICE.md) — installed TeDDy attribution notice
-- [`docs/PROFILE-DESIGN.md`](docs/PROFILE-DESIGN.md) — stable design record
-- [`docs/PROFILE-MIGRATION-PLAN.md`](docs/PROFILE-MIGRATION-PLAN.md) — migration record (3.0.0 lifecycle migration, 3.0.1 license attribution)
+Planreview is native in OMP: ontwerp- en spike-goedkeuringen lopen via de
+review- en bevestigingsstromen van de hoofdsessie; er is geen aparte
+TeDDy-planreviewer nodig.
+
+De extensie `agent/extensions/teddy-spike-gate.ts` levert de custom tool
+`teddy_spike_gate`. De hoofdsessie is de enige aanroeper en gebruikt de
+tool rond de Prototyper-handoff:
+
+- `begin(sliceId, scopeSlug)` — aangeroepen door de hoofdsessie vóór de
+  eerste dispatch van de Prototyper-subagent. Start één actieve spike en
+  begrenst directe OMP-`write`/`edit`-aanroepen in die sessie tot
+  `spikes/prototypes/<scopeSlug>/`. De hoofdsessie zorgt vóór `begin`
+  dat de toegewezen slice al bestaat; een ontbrekende slice wordt in een
+  eerdere artefactfase aangemaakt, niet door de eerste
+  Prototyper-dispatch.
+- `approve(sliceId, artifactPath, summary)` — aangeroepen door de
+  hoofdsessie nadat zij het door de eerste dispatch (Triage →
+  Prototyping → Alignment) teruggeleverde artefact heeft gelezen en
+  beoordeeld. Toont artefact en samenvatting ter bevestiging aan de
+  gebruiker, op het Alignment-punt van de spike. Alleen een expliciete
+  goedkeuring leidt tot een vervolgdispatch voor Documentation →
+  Conclusion; pas als die vervolgdispatch terugkeert staat een overdracht
+  aan de developer toe. Weigering is definitief voor die spike en stopt
+  vóór Documentation/Conclusion en de developer; het bewijs blijft
+  bewaard. Zonder UI (headless) geldt de spike als geweigerd.
+
+De gate-status is per OMP-sessie en wordt niet overgeërfd door
+kind-sessies. De write/edit-hook van de extensie is daardoor alleen een
+vangrail in de sessie die de gate bezit; de Prototyper-subagent wordt
+gestuurd door zijn prompt en de overdracht via de hoofdsessie, niet door
+een harde sessie-overstijgende blokkade. De Prototyper roept de gate zelf
+nooit aan en spawnt geen leaf-workers.
+
+Bekende grens: de gate haakt alleen op directe gestructureerde writes van
+OMP. Shell-commando's, eval en helperprocessen vallen buiten de gate en
+zijn expliciet geen harde beveiligingsgrens. De workflow en menselijke
+review blijven eerlijk over die grens; er is geen automatisch
+"evidence passed"-signaal — de gebruiker keurt een echt artefactpad en
+een echte samenvatting.
+
+## Process rules and OMP enforcement
+
+- The role prompts prescribe TeDDy's phase order, evidence requirements,
+  atomic TDD, and continuous-green checks. They do not technically enforce
+  TDD or guarantee a full test run.
+- OMP's native plan-review handles planning approval. The main session is
+  the sole caller of the spike extension: it calls `begin` before the
+  first Prototyper dispatch (Triage → Prototyping → Alignment) and
+  `approve` after reviewing the returned artifact, at the spike's
+  Alignment point. Only after approval does it dispatch the Prototyper
+  continuation for Documentation → Conclusion, and only after that
+  continuation returns may it hand work to the Developer. The extension's
+  direct-`write`/`edit` block outside the active prototype directory
+  applies only in the session that owns the gate; its state is per OMP
+  session and is not inherited by the Prototyper child. The child is
+  governed by its prompt and the main-session handoff, not sandboxed, and
+  the main session remains responsible for the phase order around the
+  gate.
+- The gate is not a sandbox: Bash/Eval and helper processes can bypass
+  the direct-write hook. The Prototyper must inspect the project
+  diff/status before reporting back and stop if production files changed.
+- Pre-commit and CI templates are opt-in project artifacts; the profile
+  does not install or configure them automatically.
+
+## Migratie, release en update
+
+- Dit is versie 4.0.0, een breaking wijziging ten opzichte van 3.x: de
+  zes domeincharters onder `agent/skills/` zijn verwijderd en de zes
+  eigen 3.x-templates zijn vervangen door de tien upstream-templates.
+  Zie `CHANGELOG.md` en `docs/PROFILE-MIGRATION-PLAN.md`.
+- Updaten naar een nieuwe release:
+
+  ```bash
+  omp profile update github:digi4care/omp-profile-teddy
+  ```
+
+## Bestanden
+
+| Pad | Rol |
+| --- | --- |
+| `config.yml` | pakketmetadata (naam, versie, beschrijving) |
+| `agent/config.yml` | subagent- en modelconfiguratie |
+| `agent/RULES.md` | routing-, fase-, artefact- en gate-regels |
+| `agent/agents/*.md` | de zes TeDDy-rolagents |
+| `agent/templates/*.md` | de tien upstream-artefacttemplates |
+| `agent/extensions/teddy-spike-gate.ts` | spike-gate-extensie |
+| `agent/NOTICE.md` | bronvermelding TeDDy |
+| `docs/PROFILE-DESIGN.md` | ontwerprecord |
+| `docs/PROFILE-MIGRATION-PLAN.md` | migratieverslag |

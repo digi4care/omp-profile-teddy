@@ -1,0 +1,331 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+
+/**
+ * TeDDy spike gate (`teddy_spike_gate`).
+ *
+ * Enforces the TeDDy Prototyper workflow for one active spike:
+ *
+ * - `begin(sliceId, scopeSlug)` starts a spike and scopes direct `write`/`edit`
+ *   tool calls to `spikes/prototypes/<scopeSlug>/`.
+ * - `approve(sliceId, artifactPath, summary)` shows the spike artifact and its
+ *   summary to the user via `ctx.ui.confirm`. Approval means the main session
+ *   may dispatch the Prototyper Documentation → Conclusion continuation; the
+ *   Developer handoff and implementation writes are allowed only after that
+ *   continuation returns. Denial is terminal for that spike — the model must
+ *   stop and wait for new user direction, and cannot reset the denial by
+ *   re-approving or re-beginning the same slice. Without an interactive UI the
+ *   decision is denied.
+ *
+ * The latest gate decision is persisted with `pi.appendEntry` and replayed on
+ * session start/branch/tree, so a resumed session keeps its gate state. The
+ * project artifacts under `spikes/prototypes/` remain the source of truth;
+ * this log is a minimal session record, not an immutable audit trail.
+ *
+ * Deliberate limits (this is a workflow guard, NOT a security sandbox):
+ * - Only direct OMP `write`/`edit` tool calls are intercepted. Bash, Eval,
+ *   apply_patch, LSP writes, and nested helpers (subagents, eval `agent()`)
+ *   are NOT covered and can write anywhere — human review stays authoritative.
+ * - The guard trusts the gate state, not the content of any write.
+ */
+
+const CUSTOM_TYPE = "dev.teddy.spike-gate";
+
+/** Lowercase slug: alphanumerics separated by single `.`/`_`/`-`; no `..`, no slashes. */
+const SCOPE_SLUG_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+
+type GateStatus = "active" | "denied" | "approved";
+
+interface GateRecord {
+	sliceId: string;
+	scopeSlug: string;
+	status: GateStatus;
+	artifactPath?: string;
+	summary?: string;
+	decidedAt: string;
+}
+
+interface GateSessionState {
+	current?: GateRecord;
+	/** Slice IDs terminally denied this session; a denial cannot be reset. */
+	deniedSliceIds: string[];
+}
+
+/** Per-session gate state. Subagent sessions never record state, so they stay ungated. */
+const sessions = new Map<string, GateSessionState>();
+
+function prototypeDir(cwd: string, scopeSlug: string): string {
+	return path.resolve(cwd, "spikes", "prototypes", scopeSlug);
+}
+
+function persist(pi: ExtensionAPI, sessionId: string, state: GateSessionState): void {
+	pi.appendEntry(CUSTOM_TYPE, state);
+	sessions.set(sessionId, state);
+}
+
+function isGateRecord(value: unknown): value is GateRecord {
+	if (typeof value !== "object" || value === null) return false;
+	const record = value as Record<string, unknown>;
+	return (
+		typeof record.sliceId === "string" &&
+		typeof record.scopeSlug === "string" &&
+		(record.status === "active" || record.status === "denied" || record.status === "approved") &&
+		typeof record.decidedAt === "string"
+	);
+}
+
+/** Rebuild gate state from the newest persisted entry on this session's branch. */
+function replay(ctx: ExtensionContext): void {
+	const sessionId = ctx.sessionManager.getSessionId();
+	let latest: GateSessionState | undefined;
+	for (const entry of ctx.sessionManager.getBranch()) {
+		if (entry.type !== "custom" || entry.customType !== CUSTOM_TYPE) continue;
+		const data = entry.data as Partial<GateSessionState> | undefined;
+		if (typeof data !== "object" || data === null) continue;
+		latest = {
+			current: isGateRecord(data.current) ? data.current : undefined,
+			deniedSliceIds: Array.isArray(data.deniedSliceIds)
+				? data.deniedSliceIds.filter((id): id is string => typeof id === "string")
+				: [],
+		};
+	}
+	if (latest) {
+		sessions.set(sessionId, latest);
+	} else {
+		sessions.delete(sessionId);
+	}
+}
+
+function textResult(text: string, details: Record<string, unknown>, isError = false) {
+	return { content: [{ type: "text" as const, text }], details, isError };
+}
+
+export default function teddySpikeGate(pi: ExtensionAPI) {
+	pi.setLabel("TeDDy Spike Gate");
+
+	// Rebuild gate state whenever the visible branch can change.
+	pi.on("session_start", async (_event, ctx) => {
+		replay(ctx);
+	});
+	pi.on("session_branch", async (_event, ctx) => {
+		replay(ctx);
+	});
+	pi.on("session_tree", async (_event, ctx) => {
+		replay(ctx);
+	});
+
+	pi.on("session_shutdown", async (_event, ctx) => {
+		sessions.delete(ctx.sessionManager.getSessionId());
+	});
+
+	pi.on("tool_call", async (event, ctx) => {
+		if (event.toolName !== "write" && event.toolName !== "edit") return;
+
+		const state = sessions.get(ctx.sessionManager.getSessionId());
+		const current = state?.current;
+		if (!current || current.status === "approved") return;
+
+		const input = event.input as Record<string, unknown>;
+		const candidates: string[] = [];
+		if (typeof input.path === "string") candidates.push(input.path);
+		if (Array.isArray(input.paths)) {
+			for (const value of input.paths) {
+				if (typeof value === "string") candidates.push(value);
+			}
+		}
+
+		const allowedRoot = prototypeDir(ctx.cwd, current.scopeSlug);
+		const isAllowed = (target: string): boolean => {
+			const resolved = path.resolve(ctx.cwd, target);
+			return resolved === allowedRoot || resolved.startsWith(allowedRoot + path.sep);
+		};
+
+		const spikeState =
+			current.status === "active"
+				? `TeDDy spike "${current.sliceId}" is active`
+				: `TeDDy spike "${current.sliceId}" was DENIED by the user and is terminal`;
+		const guidance =
+			current.status === "active"
+				? "Keep spike work inside the prototype directory, or finish the spike and call teddy_spike_gate approve before writing implementation files."
+				: "Do not retry implementation writes for this spike. Stop and wait for new user direction.";
+
+		if (candidates.length === 0) {
+			return {
+				block: true,
+				reason: `${spikeState}; blocked a ${event.toolName} call with no verifiable target path. ${guidance}`,
+			};
+		}
+		const outside = candidates.filter(target => !isAllowed(target));
+		if (outside.length > 0) {
+			return {
+				block: true,
+				reason: `${spikeState}; direct ${event.toolName} writes are limited to ${allowedRoot}${path.sep}. Blocked target(s): ${outside.join(", ")}. ${guidance}`,
+			};
+		}
+	});
+
+	const z = pi.zod;
+
+	pi.registerTool({
+		name: "teddy_spike_gate",
+		label: "TeDDy Spike Gate",
+		description:
+			"TeDDy Prototyper spike lifecycle gate. 'begin' starts one active spike and limits direct write/edit calls to spikes/prototypes/<scopeSlug>/ until approval. 'approve' presents the spike artifact and summary to the user for an explicit go/no-go before the main session dispatches the Prototyper Documentation → Conclusion continuation; the Developer handoff is allowed only after that continuation returns. A denial is terminal for that spike. Direct writes only — Bash/Eval/subagent writes are not covered by this gate.",
+		loadMode: "essential",
+		approval: "read",
+		parameters: z.object({
+			action: z
+				.union([z.literal("begin"), z.literal("approve")])
+				.describe("begin: start a spike. approve: ask the user to approve the spike artifact."),
+			sliceId: z.string().min(1).describe("Identifier of the vertical slice this spike de-risks."),
+			scopeSlug: z
+				.string()
+				.regex(SCOPE_SLUG_PATTERN)
+				.optional()
+				.describe("Required for begin. Lowercase slug naming the spike scope; work is scoped to spikes/prototypes/<scopeSlug>/."),
+			artifactPath: z
+				.string()
+				.min(1)
+				.optional()
+				.describe("Required for approve. Path (relative to the project or absolute) of the real spike artifact the user reviews."),
+			summary: z
+				.string()
+				.min(1)
+				.optional()
+				.describe("Required for approve. Short evidence summary: what was tried, measured, and concluded."),
+		}),
+		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+			const sessionId = ctx.sessionManager.getSessionId();
+			const state: GateSessionState = sessions.get(sessionId) ?? { deniedSliceIds: [] };
+			const current = state.current;
+
+			if (params.action === "begin") {
+				const scopeSlug = params.scopeSlug;
+				if (!scopeSlug) {
+					return textResult("begin requires scopeSlug.", { action: "begin", sliceId: params.sliceId }, true);
+				}
+				if (state.deniedSliceIds.includes(params.sliceId)) {
+					return textResult(
+						`Spike "${params.sliceId}" was denied by the user and its denial is terminal. Do not restart it; wait for new user direction.`,
+						{ action: "begin", sliceId: params.sliceId, status: "denied" },
+						true,
+					);
+				}
+				if (current?.status === "active") {
+					if (current.sliceId === params.sliceId) {
+						return textResult(
+							`Spike "${params.sliceId}" is already active; direct writes are limited to ${prototypeDir(ctx.cwd, current.scopeSlug)}${path.sep}.`,
+							{ action: "begin", ...current },
+						);
+					}
+					return textResult(
+						`Spike "${current.sliceId}" is still active. Only one spike may be active at a time: finish it with teddy_spike_gate approve, or wait for user direction before starting "${params.sliceId}".`,
+						{ action: "begin", sliceId: params.sliceId, activeSliceId: current.sliceId },
+						true,
+					);
+				}
+				if (current?.status === "approved" && current.sliceId === params.sliceId) {
+					return textResult(
+						`Spike "${params.sliceId}" is already approved; the main session may dispatch the Prototyper Documentation → Conclusion continuation (Developer handoff only after it returns). No new begin is needed.`,
+						{ action: "begin", ...current },
+					);
+				}
+				const record: GateRecord = {
+					sliceId: params.sliceId,
+					scopeSlug,
+					status: "active",
+					decidedAt: new Date().toISOString(),
+				};
+				persist(pi, sessionId, { ...state, current: record });
+				return textResult(
+					`Spike "${params.sliceId}" is now active. Direct write/edit calls are limited to ${prototypeDir(ctx.cwd, scopeSlug)}${path.sep} until the user approves the spike via teddy_spike_gate approve.`,
+					{ action: "begin", ...record },
+				);
+			}
+
+			// params.action === "approve"
+			const artifactPath = params.artifactPath;
+			const summary = params.summary;
+			if (!artifactPath || !summary) {
+				return textResult(
+					"approve requires artifactPath and summary.",
+					{ action: "approve", sliceId: params.sliceId },
+					true,
+				);
+			}
+			if (state.deniedSliceIds.includes(params.sliceId)) {
+				return textResult(
+					`Spike "${params.sliceId}" was already denied by the user; that decision is terminal and cannot be re-asked. Stop and wait for new user direction.`,
+					{ action: "approve", sliceId: params.sliceId, status: "denied" },
+					true,
+				);
+			}
+			if (!current || current.sliceId !== params.sliceId || current.status !== "active") {
+				return textResult(
+					`No active spike "${params.sliceId}" to approve. Call teddy_spike_gate begin first and produce the spike artifact before requesting approval.`,
+					{ action: "approve", sliceId: params.sliceId },
+					true,
+				);
+			}
+			const resolvedArtifact = path.resolve(ctx.cwd, artifactPath);
+			const allowedRoot = prototypeDir(ctx.cwd, current.scopeSlug);
+			if (!resolvedArtifact.startsWith(allowedRoot + path.sep)) {
+				return textResult(
+					`Artifact must be a file inside ${allowedRoot}${path.sep}; got ${resolvedArtifact}.`,
+					{ action: "approve", sliceId: params.sliceId, artifactPath: resolvedArtifact },
+					true,
+				);
+			}
+			if (!fs.existsSync(resolvedArtifact) || !fs.statSync(resolvedArtifact).isFile()) {
+				return textResult(
+					`Spike artifact at ${resolvedArtifact} is missing or not a regular file. Produce a real file inside the prototype directory before requesting approval.`,
+					{ action: "approve", sliceId: params.sliceId, artifactPath: resolvedArtifact },
+					true,
+				);
+			}
+
+			const decidedAt = new Date().toISOString();
+			const approved = ctx.hasUI
+				? await ctx.ui.confirm(
+						`TeDDy spike approval: ${current.sliceId}`,
+						[
+							`Scope: spikes/prototypes/${current.scopeSlug}/`,
+							`Artifact: ${resolvedArtifact}`,
+							"",
+							"Summary:",
+							summary,
+							"",
+							"Approve this spike so the main session may dispatch the Prototyper Documentation → Conclusion continuation? The Developer handoff follows only after that continuation returns. Denial is terminal for this spike.",
+						].join("\n"),
+					)
+				: false;
+
+			const record: GateRecord = {
+				...current,
+				status: approved ? "approved" : "denied",
+				artifactPath: resolvedArtifact,
+				summary,
+				decidedAt,
+			};
+			const deniedSliceIds = approved
+				? state.deniedSliceIds
+				: [...state.deniedSliceIds, params.sliceId];
+			persist(pi, sessionId, { current: record, deniedSliceIds });
+
+			if (!approved) {
+				const reason = ctx.hasUI
+					? "The user denied this spike."
+					: "No interactive UI is available, so the spike is denied.";
+				return textResult(
+					`${reason} The denial of "${params.sliceId}" is terminal: do not retry, re-approve, or restart this spike. Stop and wait for new user direction.`,
+					{ action: "approve", ...record },
+				);
+			}
+			return textResult(
+				`Spike "${params.sliceId}" approved by the user. The main session may now dispatch the Prototyper Documentation → Conclusion continuation for slice "${params.sliceId}"; hand off to the Developer only after that continuation returns.`,
+				{ action: "approve", ...record },
+			);
+		},
+	});
+}

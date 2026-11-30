@@ -19,5 +19,3 @@ task:
 modelRoles:
   task: openai-codex/gpt-6-luna:high
   engineering-model: kimi-code/kimi-for-coding:high
-  qa-model: openai-codex/gpt-6-luna:high
-  design-model: openai-codex/gpt-6-luna:high
