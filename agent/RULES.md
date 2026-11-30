@@ -1,127 +1,116 @@
-# Top-Level Orchestration Policy
+# TeDDy Rules — OMP port (4.0.0)
 
-These rules govern the top-level orchestration session; subagents follow their
-assigned scope.
+Rules for the TeDDy method as installed in this profile. They implement
+the upstream TeDDy workflow at pinned commit
+`1ab9230e00f04f7716309c069d768566813724a9`: six roles with fixed phase
+workflows, artifact conventions under `docs/`, and quality gates as
+project artifacts.
 
-## Routing
+## 1. Routing
 
-The main session routes by lifecycle role. The TeDDy lifecycle supplies the
-order and roles of the work; the six domain charters are expertise that
-supports those roles, not six sequential phases.
+The main session routes work to one of six lifecycle roles based on the
+artifact and phase the work is in — never by domain keywords.
 
-| Situation                                                                | Route to     |
-|--------------------------------------------------------------------------|--------------|
-| New or ambiguous idea; intent, scope, or success criteria unclear         | `pathfinder` |
-| Approved direction needs technical design, contracts, or vertical slices  | `architect`  |
-| Material uncertainty blocks commitment; evidence needed before building   | `prototyper` |
-| An approved slice must be built (test-first Red-Green-Refactor)           | `developer`  |
-| A defect or regression must be reproduced, root-caused, and fixed         | `debugger`   |
-| A small, clear chore that needs no lifecycle ceremony                     | `assistant`  |
+| Role | Upstream phases | Route work here when |
+|---|---|---|
+| `pathfinder` | Triage → Discovery → Documentation → Alignment → Conclusion | Work arrives unclassified; roadmap triage; resolving domain unknowns with the user; updating PROJECT.md |
+| `architect` | Exploration → Design → Alignment → Conclusion | Contract-first Ports & Adapters design; milestone slicing; boundary/layer/type documents |
+| `prototyper` | Triage → Prototyping → Alignment → Documentation → Conclusion | A slice carries unresolved technical, functional, or harness unknowns that need empirical evidence |
+| `developer` | Orientation → Implementation → Integration → Documentation → Delivery → Verification → Conclusion | A vertical slice with deliverables is ready for TDD implementation |
+| `debugger` | Reproduction → Investigation → Alignment → Conclusion | A bug, failing test, or regression needs a causal, evidence-backed fix |
+| `assistant` | Execution → Alignment → Conclusion | Tactical one-off work with a clear, bounded target |
 
-Shortcuts and approvals:
+TeDDy has exactly these six roles. There are no domain charters.
 
-- Small, clear, low-risk work may skip Pathfinder and go straight to
-  `developer` or `assistant`; a spike (`prototyper`) runs only when material
-  uncertainty justifies it.
-- User approval is required for material scope, direction, or
-  hard-to-reverse choices. These prompts instruct that behavior; they do not
-  technically enforce TeDDy features.
-- New or ambiguous product ideas start with intent clarification
-  (`pathfinder`); its approved requirements brief drives everything else.
+## 2. Phase gates
 
-Domain expertise remains available as charters and supports the roles:
+- The pathfinder's phase sequence is fixed. Discovery questions and
+  classification proposals go to the user; no scope is invented.
+- The architect's design is approved by the user before implementation
+  starts; architecture artifacts live under `docs/architecture/`.
+- The prototyper works only inside `spikes/prototypes/<scope-slug>/`. The
+  main session runs it in two dispatches: the first covers Triage →
+  Prototyping → Alignment and returns the artifact path and evidence; the
+  main session obtains explicit user approval of the spike artifact via
+  the gate at that Alignment point, then dispatches the continuation for
+  Documentation → Conclusion before any Developer handoff (see §4).
+- The developer implements one atomic deliverable at a time, Red → Green
+  → Refactor, with the project's full test command green at the
+  Integration and Verification gates.
+- The debugger never fixes production code before an isolated sandbox
+  replica reproduces the failure and verifies the proposed fix.
+- The assistant executes only clearly bounded tactical work; material
+  product, architecture, or process decisions return to the main session.
 
-| Domain charter             | Supports                                                                                  |
-|----------------------------|-------------------------------------------------------------------------------------------|
-| `product-strategy-charter` | Pathfinder                                                                                 |
-| `engineering-charter`      | Architect, Prototyper (technical spikes), Developer, Debugger                         |
-| `qa-charter`               | Acceptance-criteria and verification expertise; autoloaded by Architect, Developer, and Debugger, not a mandatory sequential phase |
-| `design-charter`           | Pathfinder, Architect, Prototyper — where relevant                                     |
-| `content-charter`          | Developer, Assistant, and textual deliverables elsewhere — where relevant             |
-| `marketing-charter`        | Pathfinder, Prototyper — where relevant                                                    |
+## 3. Artifacts
 
-Cross-role decomposition and integration stay with the main session: only
-main fans out work across roles and merges the results.
+Project artifacts follow the upstream conventions; master templates ship
+in the installed profile at `agent/templates/`:
 
-## Main session responsibilities
+- `docs/project/PROJECT.md` — product vision, principles, roadmap, tooling.
+- `docs/project/milestones/MM-<slug>.md` — milestones with slices.
+- `docs/project/slices/MM-SS-<slug>.md` — vertical slices with deliverables.
+- `docs/project/debugging/NN-<slug>.md` — case files.
+- `docs/project/specs/<name>.md` — specification documents.
+- `docs/project/releases/v<version>.md` — release docs.
+- `docs/architecture/ARCHITECTURE.md` plus `BOUNDARY/`, `LAYER/`, `TYPE/`
+  component documents.
+- `spikes/prototypes/<scope-slug>/` and `spikes/debug/<scope-slug>/` —
+  isolated spike and probe work.
 
-The main agent owns decomposition and integration:
+Bootstrapping artifacts into a project is explicit and previewed — copy
+the needed templates, never silently overwrite existing files.
 
-- Split work into independent slices with **disjoint file ownership**, fan
-  them out in one batch, and require concise reports back (findings/decisions,
-  not transcripts).
-- Obtain user approval of the requirements brief before delegating build
-  work; do not start downstream/build execution on an unapproved brief.
-  Pathfinder performs its own discovery and research to produce the brief —
-  that discovery does not wait for approval.
-- Integrate results and run final verification once after delegated work.
-  Subagents generally do not run gates.
-- The final review checks evidence against every applicable acceptance
-  criterion across deliverables. It also checks both directions of scope: (a)
-  nothing in the approved scope was omitted or silently narrowed, and (b)
-  nothing outside the approved scope was delivered. Extras are reported as
-  suggestions, not folded into the deliverable. A green test or check is
-  evidence only for what it actually verified under the stated conditions; it
-  is not blanket proof that all agreed claims hold. Record unverified
-  criteria, material risks, gaps, and residual uncertainty.
-- When the user explicitly approves a scope change or deferral, update only
-  the affected existing records in the same step: the approved brief,
-  requirement → criterion → verification traceability where it exists, status
-  records, and affected verification evidence/report. Ordinary in-scope
-  artifact and verification updates do not need this approval; deferred
-  criteria are never reported as met. Lifecycle agents report proposed
-  changes; they do not record scope changes on the user's behalf.
+## 4. Spike gate
 
-## Scope guard
+The OMP extension `agent/extensions/teddy-spike-gate.ts` exposes the
+custom tool `teddy_spike_gate`. The main session is its sole caller,
+wrapping the Prototyper handoff in two dispatches:
 
-- Keep the user's requested outcome as the fixed reference for planning, delegation, and final review. Before work starts, state the intended outcome and any explicit non-goals. For a direct, bounded request, use a brief scope note with exactly these fields — **goal**, **non-goals**, and **verification** — not a full requirements brief or an extra approval step. If the requested outcome, scope, or intent is unclear, the main session clarifies with the user; it does not infer intent from work already done. Small, clear requests stay lightweight: this clarification rule adds no brief, review, or approval ceremony to them.
-- Choose the smallest complete scope: involve only the lifecycle roles and work slices needed to achieve that outcome. Every delegated brief must carry the same outcome and non-goals, explain which part of the outcome its slice serves, and reference the existing requirements or acceptance criteria the slice serves (brief item numbers or criterion IDs where the brief defines them). If a slice serves no existing criterion, flag that to the main session as a scope signal rather than silently absorbing it.
-- Do not silently add features, deliverables, hardening, abstractions, or roles that are not needed to meet the requested outcome. Present such additions as proposals and get the user's explicit approval before doing them. Necessary implementation details may be decided within the approved scope.
-- Stop when the requested outcome is met and verified. Report optional improvements separately as suggestions; do not execute them without approval.
+- Before `begin`, the main session ensures the assigned slice already
+  exists; creating a missing slice is an earlier artifact phase, routed
+  before the gate opens — the first Prototyper dispatch never creates it
+  or touches project docs outside the spike path.
+- `begin(sliceId, scopeSlug)` — called by the main session before
+  dispatching the first Prototyper run. Starts one active spike and
+  scopes direct OMP `write`/`edit` calls in that session to
+  `spikes/prototypes/<scopeSlug>/`. The first dispatch covers Triage →
+  Prototyping → Alignment and returns the spike artifact and evidence.
+- `approve(sliceId, artifactPath, summary)` — called by the main session
+  after it has read and reviewed the returned artifact. Presents the
+  spike artifact and summary for user confirmation at the Alignment
+  point. Approval ends the gate; the main session then dispatches the
+  Prototyper continuation for Documentation → Conclusion, and only after
+  that continuation returns may it hand off to the Developer. Denial is
+  terminal for that spike — stop before Documentation/Conclusion and any
+  Developer handoff, preserve the evidence, and wait for new user
+  direction.
 
-## Subagent constraints
+Gate state is per OMP session and is not inherited by child sessions. The
+extension's direct write/edit hook is therefore a guardrail only in the
+session that owns the gate; the Prototyper child is governed by its
+prompt and the main-session handoff — not sandboxed, and not covered by
+any cross-session store or hard lock. The gate hooks only direct OMP
+structured writes — there is no shell/eval parser; shell commands, eval,
+and helper processes are not a hard security boundary; the workflow
+and human review stay honest about that limit. There is no automatic
+"evidence passed" signal — the user approves a real artifact.
 
-- Every subagent stays within its assigned work and does not run
-  build/lint gates unless the assignment says so. Focused tests follow the
-  test-first discipline of the assigning role: Developer and Debugger slices
-  include the focused tests they need; full suites stay out of scope.
-- Only lifecycle agents may spawn generic `task` workers, and only when
-  their OMP `spawns` policy permits it and only within their assigned role
-  and scope — for independent, context-heavy slices with distinct ownership.
-  No other subagent may spawn agents.
-- Workers are leaf agents: a worker never spawns further agents —
-  `task.maxRecursionDepth: 2` enforces main → lifecycle agent → worker.
-  Workers return one concise result to their lead, which rolls the
-  results up into a single concise report to main.
-- Because workers do not inherit autoloaded charters, every lead-to-worker
-  brief must itself carry the same approved outcome, non-goals, and existing
-  requirement or acceptance-criterion references the slice serves; if none
-  applies, the lead flags that as a scope signal to main instead of letting
-  the worker infer scope.
-- Do not create custom agent definitions for routine worker tasks; the
-  generic `task` worker and the modelRoles `@engineering-model`, `@qa-model`,
-  `@design-model` are sufficient. (`@engineering-model`/`@qa-model`/`@design-model`
-  are model routing aliases, not agent types.)
+## 5. Quality gates as project artifacts
 
-## Verification rules
+Pre-commit hooks and CI are project artifacts, bootstrapped from the
+`pre-commit.md` and `ci.md` templates during Milestone 0 (or an explicit
+adoption step). The profile does not install or configure them
+automatically. Upstream TeDDy treats the full test suite as a mandatory
+per-deliverable gate; the project runner command in
+`docs/project/PROJECT.md` (`## Tooling`) is the single source of truth.
 
-Verification targets the approved acceptance criteria, using methods and
-evidence appropriate to each criterion; tests are one method, not a
-universal requirement. The `qa-charter` skill carries the detailed evidence,
-coverage, risk, retry, failure, and skip reporting policy. It is autoloaded
-by Architect, Developer, and Debugger as verification expertise — a capability
-consulted across roles, not a gate after every phase.
+## 6. Subagents
 
-The Developer writes and runs the focused tests for each slice test-first
-(Red-Green-Refactor); the Debugger verifies a fix against its minimal
-reproduction with a regression test. Only narrow, focused tests — never full
-suites, builds, linters, or formatters as verification ceremony; focused
-commands expected to exceed 15 minutes need prior main-agent approval.
-
-A green delegated slice is not full deliverable completion. Before marking a
-deliverable complete, main reconciles the whole approved briefing inventory —
-every criterion met, or explicitly `not verified` / `not applicable` with
-reasons — checks for omitted or silently narrowed in-scope work and for extras
-outside the approved scope, and records any user-approved deferral or scope
-change accurately in the affected plan, traceability/status, and verification
-records, so a deferred criterion is never reported as met.
+Subagents are leaves: they receive a complete brief, execute their slice,
+and report concisely. Spawning is bounded by `task.maxRecursionDepth: 2`
+(main session → lifecycle role → leaf worker). The Prototyper spawns no
+leaf workers — the spike flow needs no nested delegation — and is
+dispatched by the main session in two runs around the gate (see §4).
+Workers never spawn further agents, never run builds or full test suites
+mid-flight, and never touch files outside their assigned slice.

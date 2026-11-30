@@ -1,99 +1,178 @@
-# Profielontwerp: TeDDy-lifecycle met domeinexpertise
+# Ontwerprecord: het teddy-profiel
 
-**Status: vast ontwerprecord — beschrijft het ontwerp zoals geïmplementeerd
-in versie 3.0.1.** Dit document legt het blijvende ontwerp vast; het
-migratieverslag staat in `docs/PROFILE-MIGRATION-PLAN.md`.
+Dit document legt het blijvende ontwerp van het `teddy`-profiel vast:
+wat het is, welke keuzes zijn gemaakt, waarom, en waar de grenzen liggen.
+Het is geen plan of werkinstructie. Versie en datum staan alleen in
+`config.yml` en `CHANGELOG.md`.
 
-## 1. Kernidee: lifecycle als volgorde, expertise als capaciteit
+## Doel
 
-De TeDDy-lifecycle levert de **volgorde en rollen** van het werk. De zes
-domeincharters zijn **expertise die die rollen ondersteunt** — geen zes
-extra verplichte fasen en geen zes domeinagenten. De hoofdsessie routeert
-naar de lifecycle-rollen; charters worden als kennis geladen waar relevant.
+Het profiel maakt van OMP een getrouwe TeDDy-werkwijze: zes rollen met
+hun upstream fase-workflows, artefactconventies onder `docs/`, en
+kwaliteitspoorten als projectartefacten. TeDDy is een TDD-harnas
+(Test-Driven Development) met een vast patroon van rolprompts,
+roadmap-artefacten en spike-proces; dit profiel port dat patroon naar
+OMP. De upstream-bron en de vastgelegde commit staan in
+`agent/NOTICE.md`.
 
-## 2. Rollen en verantwoordelijkheden
+## Gekozen model
 
-| Rol | Verantwoordelijkheid |
-|---|---|
-| `pathfinder` | Verheldert intentie, scope en succescriteria met de gebruiker; levert de goedgekeurde requirements brief als scope-baseline. |
-| `architect` | Onderzoekt de relevante bestaande toestand, definieert contracten en ontleedt werk in verticale slices met requirement → verificatie-traceerbaarheid. Alleen bij triggers; klein, goed begrepen werk slaat deze rol over. |
-| `prototyper` | Draait uitsluitend bij materiële onzekerheid een afgebakende, geïsoleerde spike; rapporteert bewijs en conclusie. Nooit een verplichte fase. |
-| `developer` | Bouwt goedgekeurde slices test-first (Red-Green-Refactor) en schrijft en draait de gefocuste tests die elke slice nodig heeft. |
-| `debugger` | Reproduceert defecten minimaal, isoleert de grondoorzaak uit geverifieerde observaties en levert een geverifieerde fix met regressietest. |
-| `assistant` | Handelt kleine, duidelijke klussen direct af, zonder lifecycle-ceremonie. |
+**Getrouwe port van de TeDDy-methode op commit
+`1ab9230e00f04f7716309c069d768566813724a9`.** De zes rollen onder
+`agent/agents/` zijn herschreven vanuit de upstream rolprompts; hun fasen,
+volgorde, stapdetails en goedkeuringspoorten zijn behouden. Alleen
+OMP-tool-aanroepen, routering via de hoofdsessie, OMP-native planreview
+en de `teddy_spike_gate`-toolinterface zijn aangepast.
 
-Afkortingen en goedkeuringen:
+De zes rollen:
 
-- Klein, duidelijk, laag-risico werk mag Pathfinder en spikes overslaan en
-  direct naar `developer` of `assistant`.
-- Menselijke goedkeuring is vereist voor materiële scope-, richtings- of
-  moeilijk omkeerbare keuzes.
-- De prompts **instrueren** dit gedrag; ze handhaven geen
-  TeDDy-harness-features technisch. Dit profiel bevat geen immutable
-  sessiegeschiedenis, plan-reviewer, technische TDD-handhaving of CI-poort.
+- **pathfinder** — Triage → Discovery → Documentation → Alignment →
+  Conclusion. Classificeert binnenkomend werk (niet-gedragswerk,
+  mijlpaal, ad-hoc slice, case file), onderhoudt PROJECT.md en legt
+  onopgeloste domeinvragen aan de gebruiker voor.
+- **architect** — Exploration → Design → Alignment → Conclusion.
+  Contract-first Ports & Adapters-ontwerp, mijlpalen en verticale
+  slices; artefacten onder `docs/architecture/`.
+- **prototyper** — Triage → Prototyping → Alignment → Documentation →
+  Conclusion. Triageert technische, functionele en harness-onzekerheden;
+  werkt alleen in `spikes/prototypes/<scope-slug>/`; empirisch bewijs.
+  De hoofdsessie draait de rol in twee dispatches: de eerste dekt
+  Triage → Prototyping → Alignment en rapporteert artefactpad en bewijs;
+  de hoofdsessie regelt via de gate op dat Alignment-punt expliciete
+  gebruikersgoedkeuring en dispatcht pas daarna het vervolg voor
+  Documentation → Conclusion. Pas na terugkeer van dat vervolg volgt de
+  Developer-overdracht.
+- **developer** — Orientation → Implementation → Integration →
+  Documentation → Delivery → Verification → Conclusion. Eén atomaire
+  deliverable tegelijk, Red-Green-Refactor, continuous green via het
+  projectcommando.
+- **debugger** — Reproduction → Investigation → Alignment → Conclusion.
+  Case file, MRE, causaal model, geïsoleerde replica en bewijs vóór de
+  productie-fix.
+- **assistant** — Execution → Alignment → Conclusion. Tactisch
+  eenmalig werk; geeft materieel werk terug aan de hoofdsessie.
 
-## 3. Domeinexpertise als charters
+De zes domeincharters uit 3.x (`product-strategy-`, `engineering-`,
+`qa-`, `design-`, `content-`, `marketing-charter`) zijn verwijderd. Het
+waren een OMP-specifieke toevoeging, geen onderdeel van TeDDy; er komen
+geen vervangers.
 
-De zes charters onder `agent/skills/` blijven bestaan en zijn gekoppeld aan
-de rollen via de expliciete mapping in `agent/RULES.md`:
+## Routing
 
-| Domeincharter | Ondersteunt |
-|---|---|
-| `product-strategy-charter` | Pathfinder |
-| `engineering-charter` | Architect, Prototyper (technische spikes), Developer, Debugger |
-| `qa-charter` | Acceptatiecriteria- en verificatie-expertise; autoloaded bij Architect, Developer en Debugger — geen verplichte sequentiële fase |
-| `design-charter` | Pathfinder, Architect, Prototyper — waar relevant |
-| `content-charter` | Developer, Assistant en tekstdeliverables elders — waar relevant |
-| `marketing-charter` | Pathfinder, Prototyper — waar relevant |
+De hoofdsessie routeert op artefact en fase, niet op domeinwoord. De
+fasen van elke rol zijn vaste poorten: een ontwerp zonder
+gebruikersgoedkeuring gaat niet naar de developer; een spike gaat pas na
+een goedgekeurd artefact én een teruggekeerde
+Documentation/Conclusion-vervolgdispatch naar de implementatie; een bug
+zonder gerepliceerd causaal model krijgt geen productie-fix. De volledige
+routing- en poortregels staan in `agent/RULES.md`.
 
-QA is hiermee expliciet een capaciteit rond criteria en verificatie, geen
-poort na elke fase. Design, content en marketing komen alleen aan bod waar
-het werk daarom vraagt.
+## Spike-gate
 
-## 4. Geverifieerd OMP-contract: `autoloadSkills`
+De extensie `agent/extensions/teddy-spike-gate.ts` levert de custom tool
+`teddy_spike_gate` met twee acties. De hoofdsessie is de enige aanroeper
+en gebruikt de tool rond de Prototyper-handoff:
 
-Voor OMP 19.4.0 geldt, zoals geverifieerd:
+- `begin(sliceId, scopeSlug)` — aangeroepen door de hoofdsessie vóór de
+  eerste dispatch van de Prototyper-subagent. Start één actieve spike en
+  begrenst directe OMP-`write`/`edit`-aanroepen in die sessie tot
+  `spikes/prototypes/<scopeSlug>/`. De hoofdsessie zorgt vóór `begin`
+  dat de toegewezen slice al bestaat; een ontbrekende slice wordt in een
+  eerdere artefactfase aangemaakt, niet door de eerste
+  Prototyper-dispatch.
+- `approve(sliceId, artifactPath, summary)` — aangeroepen door de
+  hoofdsessie nadat zij het door de eerste dispatch (Triage →
+  Prototyping → Alignment) teruggeleverde artefact heeft gelezen en
+  beoordeeld. Toont artefact en samenvatting via `ctx.ui.confirm` op het
+  Alignment-punt van de spike. Goedkeuring sluit de gate; de hoofdsessie
+  dispatcht daarna het Prototyper-vervolg voor Documentation →
+  Conclusion, en pas als dat vervolg terugkeert staat een overdracht aan
+  de developer toe. Weigering is definitief voor die spike — stop vóór
+  Documentation/Conclusion en de developer, bewaar het bewijs en wacht
+  op nieuwe richting van de gebruiker.
 
-- `autoloadSkills` in agent-frontmatter noemt skills uit de ouder-sessie.
-- OMP lost die namen op tegen de skills van de ouder-sessie en injecteert
-  ze **vóór de eerste prompt** van de subagent als verborgen
-  skill-berichten.
-- Onbekende skillnamen worden **genegeerd** — geen fout, geen lading.
-- Er is **geen automatische overerving** van charters naar subagenten en
-  **geen dynamisch skill-laden** buiten dit mechanisme.
+Alleen de minimale actieve gate-beslissing wordt gepersisteerd
+(`pi.appendEntry` plus session-start replay); projectartefacten blijven
+de bron van waarheid.
 
-Gevolgen voor het ontwerp:
+**Status is per sessie:** de gate-status leeft in de OMP-sessie die
+`begin` aanriep en wordt niet overgeërfd door kind-sessies. De
+write/edit-hook is daardoor een vangrail in alleen de sessie die de gate
+bezit. De Prototyper-subagent roept de gate zelf nooit aan, spawnt geen
+leaf-workers, en wordt gestuurd door zijn prompt en de overdracht via de
+hoofdsessie — niet gesandboxt en niet gedekt door een harde
+sessie-overstijgende blokkade. Er is bewust geen cross-session global
+store.
 
-- Elke lifecycle-agent koppelt zijn charters expliciet per naam in
-  frontmatter (`agent/agents/*.md`).
-- Workers (generieke `task`-subagenten) erven de autoloaded charters van
-  hun lead **niet**; elke lead-brief moet daarom zelfstandig de outcome,
-  non-goals en bestaande criteriumverwijzingen bevatten, met een verwijzing
-  naar `skill://<charter>` waar chartercontext nodig is.
+**Grens van de gate:** de gate haakt alleen op directe gestructureerde
+writes. Shell-commando's, eval en helperprocessen zijn expliciet geen
+harde beveiligingsgrens. De workflow en menselijke review blijven eerlijk
+over die grens; er is geen automatisch "evidence passed"-signaal — de
+gebruiker keurt een echt artefactpad en een echte samenvatting.
 
-Zie [agent discovery][omp-agent-discovery] en [executor-injectie][omp-autoload].
+## Artefacten en kwaliteitspoorten
 
-[omp-agent-discovery]: https://github.com/can1357/oh-my-pi/blob/main/docs/task-agent-discovery.md
-[omp-autoload]: https://github.com/can1357/oh-my-pi/blob/main/packages/coding-agent/src/task/executor.ts
+Projectartefacten volgen de upstream-conventies: `docs/project/`
+(PROJECT.md, milestones/, slices/, debugging/, specs/, releases/) en
+`docs/architecture/` (ARCHITECTURE.md plus BOUNDARY/LAYER/TYPE). De tien
+upstream-templates staan als mastervoorschriften in `agent/templates/`
+en worden expliciet en met voorbeeldweergave in een project
+gebootstrapt — nooit stil overschrijvend.
 
-## 5. Artefact- en goedkeuringsgrenzen
+Pre-commit-hooks en CI zijn projectartefacten die uit de templates
+`pre-commit.md` en `ci.md` worden opgebouwd (Milestone 0 of expliciete
+adoptie). De profielinstallatie configureert ze niet automatisch.
+Upstream TeDDy behandelt de volledige testsuite als verplichte poort per
+deliverable; het projectcommando in `docs/project/PROJECT.md`
+(`## Tooling`) is de enige bron van waarheid. Dit vervangt de 3.x-regel
+"alleen gefocuste tests".
 
-- **Artefacten** volgen de zes templates onder `agent/templates/`:
-  `requirements-brief.md` (Pathfinder), `architecture-contract.md` en
-  `vertical-slice.md` (Architect), `spike-report.md` (Prototyper),
-  `debug-case.md` (Debugger), `completion-report.md` (close-out bij
-  Developer/Debugger). Templategebruik is conditioneel en evenredig: geen
-  schriftelijk artefact waar het werk dat niet rechtvaardigt.
-- **Blijvende beslissingen** over dit profiel worden in `docs/` vastgelegd
-  (dit ontwerprecord, het migratieverslag); werklogs en sessieverslagen
-  horen daar niet.
-- **Mensgerichte documentatie** (README, `docs/`) blijft buiten de
-  geïnstalleerde payload; alleen `agent/` installeert.
-- **Licentie en attributie** maken deel uit van de geïnstalleerde payload:
-  `agent/LICENSES/AGPL-3.0.txt` bevat de volledige AGPL-3.0-tekst en
-  `agent/NOTICE.md` de herkomst- en aanpassingsattributie (upstream TeDDy,
-  vastgelegde commit `1ab9230e00f04f7716309c069d768566813724a9`, aangepast
-  voor OMP op 2026-11-30, niet-officieel en niet-geaffilieerd).
-- **Scope-wijzigingen** die de gebruiker expliciet goedkeurt, werken alleen
-  de geraakte bestaande records bij; uitgestelde criteria worden nooit als
-  gehaald gerapporteerd.
+## Configuratie
+
+- `task.maxRecursionDepth: 2` — hoofdsessie → lifecycle-rol → leaf-worker.
+- `task.eager: always`, `task.autoParallel: on`, `task.maxConcurrency: 4`.
+- `task.isolation.enabled: true` met `merge: patch` — alleen voor
+  expliciet geïsoleerd werk (git-worktrees), niet als standaard.
+- Modelrollen: `task` (algemene subagents) en `engineering-model`
+  (developer en debugger). De rollen `qa-model` en `design-model` uit
+  3.x zijn verwijderd omdat niets ernaar verwijst.
+
+## Installeren en updaten
+
+Installatie en update via `omp profile install` / `omp profile update`
+volgens het omp-profile contract: de repositoryroot is de bron, alleen
+`agent/` wordt geïnstalleerd. Het contract staat in
+`PACKAGE-CONTRACT.md`. Versies staan in `config.yml` en `CHANGELOG.md`.
+
+## Bestanden
+
+| Pad | Rol |
+| --- | --- |
+| `config.yml` | pakketmetadata (naam, versie, beschrijving) |
+| `agent/config.yml` | subagent- en modelconfiguratie |
+| `agent/RULES.md` | routing-, fase-, artefact- en gate-regels |
+| `agent/agents/*.md` | de zes TeDDy-rolagents |
+| `agent/templates/*.md` | de tien upstream-artefacttemplates |
+| `agent/extensions/teddy-spike-gate.ts` | spike-gate-extensie |
+| `agent/NOTICE.md` | bronvermelding TeDDy |
+| `docs/PROFILE-DESIGN.md` | dit ontwerprecord |
+| `docs/PROFILE-MIGRATION-PLAN.md` | migratieverslag |
+
+## Open punten
+
+- De live-installatie `omp-teddy` draait 3.0.1 (gepubliceerd op
+  origin/main, commit `3dfa915672fd949534519d0c1dbd6a2c61f746c2`). Deze
+  4.0.0-port staat lokaal op branch `feat/teddy-faithful-omp-port`,
+  ongecommitteerd en niet gepubliceerd; er is geen live-update
+  uitgevoerd.
+- De spike-gate haakt alleen op directe gestructureerde writes;
+  shell-, eval- en helperpaden zijn geen harde beveiligingsgrens (zie
+  "Grens van de gate").
+- De gate-status is per OMP-sessie en wordt niet overgeërfd door
+  kind-sessies; de write/edit-hook bewaakt alleen de sessie die de gate
+  bezit. De Prototyper-subagent valt buiten die hook en wordt gestuurd
+  door zijn prompt en de overdracht via de hoofdsessie (zie "Status is
+  per sessie").
+- Er is geen onveranderbaar auditspoor: alleen de minimale actieve
+  gate-beslissing wordt gepersisteerd; projectartefacten blijven de
+  enige bron van waarheid.

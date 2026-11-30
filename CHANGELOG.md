@@ -5,6 +5,57 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this profile adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-11-30
+
+### Changed
+
+- **Breaking:** the profile is now a faithful port of the upstream TeDDy
+  method at pinned commit `1ab9230e00f04f7716309c069d768566813724a9`,
+  replacing the simplified 3.x lifecycle routing. The six role agents
+  (`pathfinder`, `architect`, `prototyper`, `developer`, `debugger`,
+  `assistant`) under `agent/agents/` were rewritten from the upstream role
+  prompts: their phase workflows, ordering, step details, and approval
+  gates are preserved; only OMP tool invocation, main-session routing,
+  OMP-native plan review, and the `teddy_spike_gate` tool interface are
+  adapted.
+- **Breaking:** the six domain charters under `agent/skills/`
+  (`product-strategy-charter`, `engineering-charter`, `qa-charter`,
+  `design-charter`, `content-charter`, `marketing-charter`) are removed.
+  They were an OMP-specific addition, not part of TeDDy; no replacements
+  are added.
+- **Breaking:** the six custom 3.x artifact templates under
+  `agent/templates/` (`requirements-brief.md`, `architecture-contract.md`,
+  `spike-report.md`, `debug-case.md`, `completion-report.md`, and the
+  custom `vertical-slice.md`) are replaced by the ten upstream TeDDy
+  templates: `PROJECT.md`, `ARCHITECTURE.md`, `milestone.md`,
+  `specification-document.md`, `component-design.md`, `vertical-slice.md`,
+  `case-file.md`, `tooling.md`, `pre-commit.md`, and `ci.md`. Project
+  artifacts now follow the upstream `docs/project/` and
+  `docs/architecture/` conventions, bootstrapped explicitly and previewed
+  — never silently overwritten.
+- Developer and Debugger now run the project's full test command at the
+  per-deliverable Integration and Verification gates, per upstream TeDDy's
+  continuous-green discipline; this supersedes the 3.x focused-tests-only
+  rule.
+- `agent/RULES.md` rewritten: routing by the upstream role phase gates,
+  artifact path conventions, quality gates as project artifacts, and the
+  spike-gate contract. The charter mapping and `autoloadSkills` coupling
+  are gone.
+- `agent/config.yml`: model roles `qa-model` and `design-model` removed
+  (no longer referenced); `task` and `engineering-model` retained.
+- README rewritten: TeDDy's real process, OMP-native plan review and
+  extensions, and the documented boundary of the spike gate (direct
+  structured writes only; shell, eval, and nested helpers are not a hard
+  security boundary).
+
+### Added
+
+- `agent/extensions/teddy-spike-gate.ts`: OMP extension exposing the
+  `teddy_spike_gate` custom tool (`begin`/`approve`). During an active
+  spike it scopes direct OMP `write`/`edit` calls to
+  `spikes/prototypes/<scope-slug>/`; user approval of the spike artifact
+  via `ctx.ui.confirm` ends the gate. Denial is terminal for that spike.
+
 ## [3.0.1] - 2026-11-30
 
 ### Added

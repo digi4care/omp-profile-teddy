@@ -1,17 +1,22 @@
 # Profile metadata for the omp-profile installer.
 name: teddy
-version: 3.0.1
+version: 4.0.0
 description: >-
-  Lifecycle-first orchestration profile for OMP, derived from the TeDDy
-  method. The main session routes work across six lifecycle roles —
-  pathfinder (intent, scope, and success criteria), architect (contracts
-  and vertical slices), prototyper (bounded spikes on material uncertainty),
-  developer (test-first Red-Green-Refactor slices), debugger (root-cause
-  fixes with regression tests), and assistant (small clear chores) — while
-  six domain charters (product strategy, engineering, QA, design, content,
-  marketing) remain available as autoloaded expertise supporting those
-  roles. Human approval gates apply to material scope, direction, and
-  hard-to-reverse choices; prompts prescribe this behavior but do not
-  technically enforce it. Subagent spawning is bounded by
-  task.maxRecursionDepth 2 (main → lifecycle agent → leaf worker).
+  Faithful OMP port of the TeDDy method (pinned upstream commit
+  1ab9230e00f04f7716309c069d768566813724a9). The main session routes work
+  across six lifecycle roles running their upstream phase workflows:
+  pathfinder (roadmap triage, discovery, classification into
+  non-behavioral work, milestones, ad-hoc slices, or case files),
+  architect (contract-first Ports & Adapters design, milestone slicing),
+  prototyper (bounded spikes in spikes/prototypes/<scope-slug>/ for
+  unresolved technical, functional, or harness unknowns, gated by the
+  teddy_spike_gate extension), developer (one atomic deliverable at a
+  time, Red-Green-Refactor, continuous green), debugger (case file,
+  minimal reproducible example, causal model, sandbox-replica proof),
+  and assistant (tactical one-off chores). Project artifacts follow the
+  upstream docs/project/ and docs/architecture/ conventions with ten
+  upstream templates; pre-commit and CI quality gates are project
+  artifacts bootstrapped explicitly, not installed by the profile.
+  Subagent spawning is bounded by task.maxRecursionDepth 2 (main ->
+  lifecycle agent -> leaf worker).
 installable: true
