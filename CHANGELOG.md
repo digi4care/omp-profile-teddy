@@ -5,6 +5,53 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this profile adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-11-30
+
+### Added
+
+- **License and attribution:** the package is now licensed under the GNU
+  Affero General Public License v3.0, matching the upstream TeDDy project
+  it is derived from. Added a verbatim `LICENSE` at the repository root,
+  an identical installed copy at `agent/LICENSES/AGPL-3.0.txt`, and an
+  attribution notice at `agent/NOTICE.md` (upstream repository, pinned
+  commit `1ab9230e00f04f7716309c069d768566813724a9`, OMP modification
+  date, and a non-affiliation statement).
+- README gained a matching license and attribution section.
+
+### Changed
+
+- Package version `3.0.0` → `3.0.1`. No behavioral changes to agents,
+  charters, templates, routing, or configuration.
+
+## [3.0.0] - 2026-11-30
+
+### Changed
+
+- **Breaking:** the user-facing workflow now routes by the TeDDy lifecycle
+  instead of by six domains. The six domain-lead agents (`product-strategy`,
+  `engineering`, `qa`, `design`, `content`, `marketing`) under
+  `agent/agents/` are replaced by six lifecycle-role agents: `pathfinder`,
+  `architect`, `prototyper`, `developer`, `debugger`, and `assistant`.
+- `agent/RULES.md` now routes by lifecycle role, documents the shortcuts
+  (small clear work may skip Pathfinder and spikes) and the human approval
+  boundaries for material scope, direction, and hard-to-reverse choices.
+- The six domain charters under `agent/skills/` remain and are mapped to the
+  lifecycle roles as autoloaded expertise (`autoloadSkills`), not as
+  sequential phases.
+- README rewritten for the lifecycle model, including the package's
+  installation and update procedure, approval boundaries, and an explicit
+  statement that the profile's prompts prescribe TDD and approval behavior
+  but do not technically enforce it.
+
+### Added
+
+- Six lifecycle artifact templates under `agent/templates/`:
+  `requirements-brief.md`, `architecture-contract.md`, `spike-report.md`,
+  `vertical-slice.md`, `debug-case.md`, and `completion-report.md`.
+- `docs/PROFILE-DESIGN.md`: stable design record of the lifecycle/expertise
+  model and the verified OMP `autoloadSkills` contract.
+
+
 ## [2.0.0] - 2026-11-30
 
 ### Changed
