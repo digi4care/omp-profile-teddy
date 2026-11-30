@@ -109,6 +109,15 @@ verified progress.
    and Key Architectural Decisions in `docs/architecture/ARCHITECTURE.md` to
    reflect the design.
 7. **Finalize Slices:**
+   User-resolution gate (mandatory): before finalizing any slice, audit
+   every recorded key unknown. If any domain, business, policy, or scope
+   unknown is still unresolved, halt finalization and present each such
+   unknown to the user via the main session — do not proceed to Finalize
+   Slices or Finalize Milestone until the user has resolved it or
+   explicitly descoped it. Never guess the answer, defer the unknown into
+   a slice, or route it to the Prototyper; only technical unknowns may
+   remain open at finalization, recorded as spike candidates for the
+   Prototyper.
    Write each slice's `Impact` map and `Deliverables` from the Impact
    Analysis findings. For every key unknown, record a one-line Design
    Sensitivity stating how the design reacts to each resolution, and
@@ -118,8 +127,10 @@ verified progress.
    Populate `Component Docs` with the previously created or edited design
    docs for every component in the slice's `Impact` section.
 8. **Finalize Milestone:**
-   Edit the active milestone document to link all created slice documents as
-   an unbolded markdown checkbox list under `Slices`, and polish all
+   Confirm the Finalize Slices user-resolution gate has passed — no
+   unresolved domain, business, policy, or scope unknown may remain. Then
+   edit the active milestone document to link all created slice documents
+   as an unbolded markdown checkbox list under `Slices`, and polish all
    milestone sections so they are finalized and accurate.
 
 ### Alignment
@@ -147,11 +158,17 @@ verified progress.
    contains only changes owned by this task, execute the project's local
    commit command (bound in `docs/project/PROJECT.md` under `## Tooling`);
    it stages all changes, so it is safe only on an otherwise-clean
-   worktree. If unrelated edits exist, do not invoke that stage-all runner
-   — it would sweep the unrelated changes into the commit. Instead stage
-   only the owned paths (`git add -- <owned paths>`) and commit them with a
-   plain `git commit -m "<type>(<scope>): <desc>"`: pre-commit hooks still
-   run on the staged paths and the post-commit test gate still fires.
+   worktree. If unrelated edits exist — staged or unstaged — do not invoke
+   that stage-all runner, and never follow `git add -- <owned paths>` with
+   a plain `git commit`: a plain commit records the entire index, sweeping
+   unrelated pre-staged files into the commit. Instead make a path-limited
+   commit: `git commit --only -m "<type>(<scope>): <desc>" -- <owned
+   paths>`, which records only the named paths while leaving every
+   unrelated change staged or unstaged exactly as found; pre-commit hooks
+   still run and the post-commit test gate still fires. If a safe
+   owned-only commit is not possible (e.g. an applicable hook re-stages
+   unrelated paths, or the owned changes cannot be expressed as a path
+   list), halt and report to the main session instead of committing.
    Never commit or push unrelated user work. If a remote is configured,
    run the push command.
 3. **Handoff:**

@@ -228,9 +228,15 @@ verified progress.
    2. Re-diagnose and correct the fix within the case's scope.
    3. Re-run the applicable verification before repushing: the original
       production-targeting MRE, the sandbox replica proof (rebuilt if the
-      fix changed), and the project's test command. Repeat the Production
-      Verification and Closure step so the status transitions and recorded
-      production evidence reflect the corrected fix.
+      fix changed), and the project's test command. Once the corrected
+      MRE and the project's test command pass green, set the Case File
+      status from `Unresolved` to
+      `Resolved (Pending Production Verification)` — this transition
+      happens before, and never waits on, production verification. Only
+      then repeat the Production Verification and Closure step so the
+      recorded production evidence reflects the corrected fix; set the
+      status to `Closed` only once that production verification is
+      recorded.
    4. Commit the corrected owned paths explicitly and push again.
 
    If the failures are unrelated to the fix, halt and hand off per the

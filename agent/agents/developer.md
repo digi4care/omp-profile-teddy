@@ -223,22 +223,31 @@ verified progress.
 4. **Systemic Recovery:**
    If classified as a Systemic Regression, establish causality against the
    baseline before changing any plan or code:
-   1. Baseline Check: set aside the uncommitted deliverable changes (for
-      example via `git stash`) and re-run the failing tests against the
-      last committed state. If the failure reproduces on that clean
-      baseline, it is pre-existing and was not caused by this slice.
+   1. Baseline Check: re-run the failing tests against the last committed
+      state in an isolated temporary git worktree — for example
+      `git worktree add "$(mktemp -d)" HEAD` — and execute the project's
+      test command there. The current working tree, including unrelated
+      and untracked files, stays completely untouched; never use
+      `git stash` or otherwise move, reset, or set aside the uncommitted
+      deliverable changes to obtain the baseline. Remove the temporary
+      worktree (`git worktree remove`) once the check finishes. If the
+      failure reproduces on that clean baseline, it is pre-existing and
+      was not caused by this slice.
    2. Causality Verdict:
       - **Pre-existing or out-of-scope failure** (root cause in another
         slice, shared infrastructure, or the environment): preserve the
-        current deliverable's work untouched — restore it and do not
-        discard or reset it. Halt and report the failure, the baseline
-        evidence, and the affected components to the main session for
-        routing (defect to the Debugger, missing prerequisite to the
-        Architect). Never absorb an unrelated failure by silently
+        current deliverable's work untouched in the working tree — do not
+        stash, reset, or discard it. Halt and report the failure, the
+        baseline evidence, and the affected components to the main
+        session for routing (defect to the Debugger, missing prerequisite
+        to the Architect). Never absorb an unrelated failure by silently
         expanding the slice, and never discard valid deliverable work
-        because of it.
+        because of it. The deliverable resumes from the untouched working
+        tree only after the main session has routed and resolved the
+        external cause.
       - **Slice-caused regression:** the slice assumptions were
-        incomplete; proceed to the recovery steps below.
+        incomplete; proceed to the recovery steps below, which preserve
+        all work outside the failed deliverable.
    3. Discard Code: discard only the uncommitted code and test changes
       belonging to the failed deliverable, back to the last clean green
       commit. Never discard unrelated uncommitted work — user changes or

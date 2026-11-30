@@ -70,15 +70,23 @@ function prototypeDir(cwd: string, scopeSlug: string): string {
 
 /** Hashline section header on its own line: `[PATH#TAG]`. */
 const HASHLINE_HEADER_PATTERN = /^\[([^#\]]+)#([^\]]+)\]$/;
-/** Hashline move line on its own line: `MV <destination>`. */
-const HASHLINE_MV_PATTERN = /^MV[ \t]+(\S+)[ \t]*$/;
+/**
+ * Hashline move line on its own line: `MV <destination>`. Destinations
+ * containing spaces are double-quoted (`MV "a b.ts"`); the quote pair is
+ * stripped before the destination is validated. A bare destination may not
+ * start with a quote, so malformed quoting (unterminated or trailing junk)
+ * falls through and is reported as malformed.
+ */
+const HASHLINE_MV_PATTERN = /^MV[ \t]+(?:"([^"]*)"|([^"\s]\S*))[ \t]*$/;
 
 /**
  * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
- * source header and each `MV` destination. Lines that look like a target but
- * cannot be parsed (a bracketed non-header line, an `MV` line without a
- * destination, an empty header path) are reported as malformed so the caller
- * can reject targets it cannot verify.
+ * source header and each `MV` destination (unquoted first when the
+ * destination is double-quoted). Lines that look like a target but cannot be
+ * parsed (a bracketed non-header line, an `MV` line without a destination,
+ * an `MV` line with broken quoting or an empty quoted destination, an empty
+ * header path) are reported as malformed so the caller can reject targets it
+ * cannot verify.
  */
 function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
 	const targets: string[] = [];
@@ -93,7 +101,9 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 		}
 		const mv = HASHLINE_MV_PATTERN.exec(line);
 		if (mv) {
-			targets.push(mv[1]);
+			const target = mv[1] ?? mv[2];
+			if (target) targets.push(target);
+			else malformed.push(line.trim());
 			continue;
 		}
 		if (/^\[[^\n]*\]$/.test(line) || /^MV([ \t]|$)/.test(line)) {
