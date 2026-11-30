@@ -1,6 +1,8 @@
 # Portable OMP agent overlay — NOT a replacement for the user's full config.
 # Only overrides are listed here. See ~/.omp config for providers, secrets,
 # and everything else.
+extensions:
+  - ./extensions/teddy-spike-gate.ts
 
 task:
   eager: always        # spawn subagents immediately when slices are ready
