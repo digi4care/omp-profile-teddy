@@ -116,7 +116,7 @@ uvx --from detect-secrets==1.5.0 detect-secrets scan > .secrets.baseline   # mat
 git add .secrets.baseline
 ```
 
-Re-run the scan whenever you intentionally add a false positive, and re-audit the baseline periodically. The CI workflow also regenerates the file if it is missing (see the [CI Template](./ci.md)).
+Re-run the scan whenever you intentionally add a false positive, and re-audit the baseline periodically. The baseline must be generated, reviewed, and committed locally: CI never regenerates `.secrets.baseline` — the pipeline fails if the file is absent, so a missing baseline is fixed by committing it locally, not in CI (see the [CI Template](./ci.md)).
 
 **Line endings:** The whitespace hooks (`trailing-whitespace`, `end-of-file-fixer`) fix trailing spaces and the missing final newline. They do NOT normalize LF versus CRLF. Add a committed `.gitattributes` with the rule `* text=auto eol=lf`. Git then stores and checks out text as LF on every platform. This rule applies to every clone and to unstaged files, so it is more robust than a hook.
 

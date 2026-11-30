@@ -260,13 +260,17 @@ verified progress.
    `.gitignore` or configure the script to write outside tracked
    directories.
 2. **Version Control:**
-   First verify via `git status` that the worktree contains only changes
-   owned by this slice; the project's commit command stages all changes,
-   so if unrelated edits exist, stage and commit only the owned paths
-   explicitly — never commit or push unrelated user work. If a clean
-   owned commit is impossible, halt and hand off to the main session.
-   Then run the project's local commit command, using the Vertical Slice
-   Scope Slug as the Conventional Commit scope if present.
+   First inspect the worktree via `git status`. The project's commit
+   command stages all changes, so running it and making an explicit
+   owned-path commit are mutually exclusive — run exactly one:
+   - If the worktree contains only changes owned by this slice, run the
+     project's local commit command, using the Vertical Slice Scope Slug
+     as the Conventional Commit scope if present.
+   - If unrelated edits exist, stage and commit only the owned paths
+     explicitly — never run the generic stage-all commit command
+     afterward, and never commit or push unrelated user work. That
+     owned-path commit ends the Version Control step. If a clean owned
+     commit is impossible, halt and hand off to the main session.
 3. **Deliverable Gate:**
    You are strictly forbidden from starting a new deliverable until the
    current one is committed. If uncompleted deliverables remain in the
