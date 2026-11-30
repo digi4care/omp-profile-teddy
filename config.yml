@@ -2,21 +2,8 @@
 name: teddy
 version: 4.0.0
 description: >-
-  Faithful OMP port of the TeDDy method (pinned upstream commit
-  1ab9230e00f04f7716309c069d768566813724a9). The main session routes work
-  across six lifecycle roles running their upstream phase workflows:
-  pathfinder (roadmap triage, discovery, classification into
-  non-behavioral work, milestones, ad-hoc slices, or case files),
-  architect (contract-first Ports & Adapters design, milestone slicing),
-  prototyper (bounded spikes in spikes/prototypes/<scope-slug>/ for
-  unresolved technical, functional, or harness unknowns, gated by the
-  teddy_spike_gate extension), developer (one atomic deliverable at a
-  time, Red-Green-Refactor, continuous green), debugger (case file,
-  minimal reproducible example, causal model, sandbox-replica proof),
-  and assistant (tactical one-off chores). Project artifacts follow the
-  upstream docs/project/ and docs/architecture/ conventions with ten
-  upstream templates; pre-commit and CI quality gates are project
-  artifacts bootstrapped explicitly, not installed by the profile.
-  Subagent spawning is bounded by task.maxRecursionDepth 2 (main ->
-  lifecycle agent -> leaf worker).
+  An OMP profile based on the TeDDy method. Six roles guide project work from
+  first idea to delivery: clarifying goals, shaping designs, investigating
+  uncertainties, building with test-driven development, and debugging
+  carefully—with clear stages and your approval at key decision points.
 installable: true
