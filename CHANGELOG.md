@@ -51,10 +51,13 @@ this profile adheres to
 ### Added
 
 - `agent/extensions/teddy-spike-gate.ts`: OMP extension exposing the
-  `teddy_spike_gate` custom tool (`begin`/`approve`). During an active
-  spike it scopes direct OMP `write`/`edit` calls to
+  `teddy_spike_gate` custom tool (`begin`/`approve`/`conclude`). During
+  an active spike it scopes direct OMP `write`/`edit` calls to
   `spikes/prototypes/<scope-slug>/`; user approval of the spike artifact
-  via `ctx.ui.confirm` ends the gate. Denial is terminal for that spike.
+  via `ctx.ui.confirm` authorizes the Prototyper Documentation →
+  Conclusion continuation while the write gate stays active, and only
+  `conclude` — reporting that the continuation has returned — lifts the
+  gate for the Developer handoff. Denial is terminal for that spike.
 
 ## [3.0.1] - 2026-11-30
 

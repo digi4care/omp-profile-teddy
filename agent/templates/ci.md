@@ -39,7 +39,7 @@ uv run pre-commit run --all-files
 uv run pre-commit run --all-files --hook-stage manual
 ```
 
-These assume `pre-commit` is installed as a dev dependency so `uv run pre-commit` resolves it (see the Pre-Commit Template for installing the framework and writing the hook config).
+The blocking static-analysis job below installs `pre-commit` explicitly (`uv pip install pre-commit` after `uv sync`), so a clean CI runner needs nothing beyond uv. Alternatively, add `pre-commit` to your locked dev dependencies and drop that install step — either way, `uv run pre-commit` must resolve on a fresh runner (see the Pre-Commit Template for installing the framework and writing the hook config).
 
 See [Pre-Commit Template](./pre-commit.md) for the local-vs-CI hook split.
 
@@ -124,8 +124,35 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      # Clean runners have no pre-commit; install it explicitly (or add it to
+      # locked dev dependencies and drop this step).
+      - name: Install pre-commit
+        run: uv pip install pre-commit
+
       # Each check runs with `if: success() || failure()` so all checks run
       # even if an earlier check fails. Every deterministic check blocks merge.
+      # The detect-secrets hook requires a committed baseline. Never generate one in
+      # CI from the current tree: doing so could baseline newly introduced secrets.
+      - name: "Verify Secrets Baseline"
+        if: success() || failure()
+        run: |
+          if [ ! -f .secrets.baseline ]; then
+            echo "::error::Missing .secrets.baseline; run 'uvx --from detect-secrets==1.5.0 detect-secrets scan > .secrets.baseline' and commit the reviewed baseline."
+            exit 1
+          fi
+
+      # Universal default-stage hooks run in blocking CI too, not just the
+      # locally configured subset: every hook the local pre-commit stage runs
+      # is enforced here as well. The loop runs all of them even if one fails.
+      - name: "Universal Hooks (default stage)"
+        if: success() || failure()
+        run: |
+          status=0
+          for hook in trailing-whitespace end-of-file-fixer check-toml check-yaml check-json check-added-large-files check-case-conflict check-merge-conflict; do
+            uv run pre-commit run "$hook" --all-files || status=1
+          done
+          exit $status
+
       - name: "Secrets Check (detect-secrets)"
         if: success() || failure()
         run: |
@@ -199,7 +226,7 @@ jobs:
       - name: "Check Python File Length (Max 500 Lines)"
         if: success() || failure()
         run: |
-          find src tests -name "*.py" | xargs wc -l | awk '$1 > 500 && $2 != "total" {print "File " $2 " is too long (" $1 " lines)."; exit 1}'
+          find src tests -name "*.py" -print0 | xargs -0 wc -l | awk '$1 > 500 && $2 != "total" {print "File " $2 " is too long (" $1 " lines)."; exit 1}'
 
       - name: "Detect Code Duplication (jscpd)"
         if: success() || failure()

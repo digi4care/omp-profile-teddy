@@ -18,6 +18,14 @@ Every project should expose these standard commands through its chosen runner (`
 | `probe` | Remote Probing Protocol: commits `spikes/debug/probe.sh` (`--no-verify --allow-empty`), pushes, dispatches `.github/workflows/debug.yml` with a `reason` input, polls by pushed SHA, and downloads `spikes/debug/probe_output.txt`. |
 | `help` | Lists available project commands (native in `just --list`, `task --list`, `mise tasks`). |
 
+### Owned-Path Commit Safety
+
+The `commit` command stages all changes. Before running it, verify via
+`git status` that the worktree contains only changes owned by the current
+task. If unrelated edits exist, stage and commit only the owned paths
+explicitly (`git add <owned paths>`, then `git commit`) or halt and hand
+off to the main session — never commit or push unrelated user work.
+
 ## Modular Recipes vs. `scripts/`
 
 Split large recipe collections across `just/*.just` via `import` if needed for organization, while placing non-trivial multi-step logic (`ci-watch`, `logs`, `probe`, custom extractors) into standalone scripts under `scripts/` (subject to all quality gates):

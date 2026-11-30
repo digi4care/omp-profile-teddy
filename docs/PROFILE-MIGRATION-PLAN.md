@@ -138,8 +138,10 @@ doelprofiel geïnstalleerd.
   `3dfa915672fd949534519d0c1dbd6a2c61f746c2`); de installatie `omp-teddy`
   is via `omp-profile update --install-id omp-teddy --version 3.0.1`
   bijgewerkt. Het geïnstalleerde payload bevat de zes lifecycle-agenten
-  en de licentiebestanden (`LICENSE`, `agent/LICENSES/AGPL-3.0.txt`,
-  `agent/NOTICE.md`).
+  en de attributie- en licentiebestanden onder `agent/`
+  (`agent/LICENSES/AGPL-3.0.txt`, `agent/NOTICE.md`); de `LICENSE` op de
+  repositoryroot is een repo-niveau bestand en maakt geen deel uit van
+  het geïnstalleerde payload.
 - De installer liet de actieve `config.yml` ongemoeid en maakte een
   `config.yml.new`-kandidaat; die is handmatig gereconcilieerd
   (`task.autoParallel: on` overgenomen) en verwijderd. Er is geen
@@ -226,7 +228,7 @@ aangeraakt en draait nog 3.0.1:
   bootstrapping is expliciet en met voorbeeldweergave, nooit stil
   overschrijvend.
 - **Spike-gate:** nieuwe extensie `agent/extensions/teddy-spike-gate.ts`
-  met de custom tool `teddy_spike_gate` (`begin`/`approve`). De
+  met de custom tool `teddy_spike_gate` (`begin`/`approve`/`conclude`). De
   hoofdsessie is de enige aanroeper: zij roept `begin` aan vóór de eerste
   dispatch van de Prototyper-subagent, waarna directe
   OMP-`write`/`edit`-aanroepen in die sessie worden begrensd tot
@@ -237,9 +239,11 @@ aangeraakt en draait nog 3.0.1:
   Prototyping → Alignment) leest en beoordeelt de hoofdsessie het
   artefact en roept zij `approve` aan via `ctx.ui.confirm` op het
   Alignment-punt. Alleen een expliciete goedkeuring leidt tot een
-  vervolgdispatch voor Documentation → Conclusion; pas als die
-  vervolgdispatch terugkeert staat een overdracht aan de developer toe.
-  Weigering is definitief voor die spike en stopt vóór
+  vervolgdispatch voor Documentation → Conclusion; de
+  write/edit-begrenzing blijft daarbij actief. Zodra die vervolgdispatch
+  terugkeert meldt de hoofdsessie dat met `conclude` — alleen `conclude`
+  heft de begrenzing op — en pas daarna staat een overdracht aan de
+  developer toe. Weigering is definitief voor die spike en stopt vóór
   Documentation/Conclusion en de developer; het bewijs blijft bewaard.
   De gate-status is per OMP-sessie en wordt niet overgeërfd door
   kind-sessies — de write/edit-hook bewaakt alleen de sessie die de gate

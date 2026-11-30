@@ -23,7 +23,7 @@ commit staan in `agent/NOTICE.md`.
 
 ## Voorwaarden
 
-- OMP met profielondersteuning en de `omp-profile`-CLI
+- OMP met profielondersteuning en de [`omp-profile`-CLI](https://github.com/digi4care/omp-profile-installer)
   (install/update via `omp-profile`, niet via `omp profile`).
 - Een project met een testrunner; de projectcommando's staan in
   `docs/project/PROJECT.md` onder `## Tooling` en worden door de agents
@@ -65,8 +65,9 @@ Vaste poorten in het proces:
   Prototyper-dispatch (Triage → Prototyping → Alignment), reviewt het
   teruggeleverde artefact en vraagt op dat Alignment-punt expliciete
   gebruikersgoedkeuring. Pas na goedkeuring volgt een vervolgdispatch
-  voor Documentation → Conclusion; pas als die terugkeert gaat het werk
-  naar de developer.
+  voor Documentation → Conclusion; zodra die terugkeert meldt de
+  hoofdsessie dat met `conclude` — alleen `conclude` heft de
+  schrijfgate op — en pas daarna gaat het werk naar de developer.
 - De developer draait per deliverable de volledige testsuite via het
   projectcommando. De rol-prompts schrijven dit continuous-green-gedrag
   voor; het profiel dwingt het niet technisch af.
@@ -120,10 +121,14 @@ tool rond de Prototyper-handoff:
   beoordeeld. Toont artefact en samenvatting ter bevestiging aan de
   gebruiker, op het Alignment-punt van de spike. Alleen een expliciete
   goedkeuring leidt tot een vervolgdispatch voor Documentation →
-  Conclusion; pas als die vervolgdispatch terugkeert staat een overdracht
-  aan de developer toe. Weigering is definitief voor die spike en stopt
+  Conclusion; de write/edit-begrenzing blijft actief tot dat vervolg
+  terugkeert. Weigering is definitief voor die spike en stopt
   vóór Documentation/Conclusion en de developer; het bewijs blijft
   bewaard. Zonder UI (headless) geldt de spike als geweigerd.
+- `conclude(sliceId)` — aangeroepen door de hoofdsessie zodra het
+  goedgekeurde Prototyper-vervolg voor Documentation → Conclusion is
+  teruggekeerd. Alleen `conclude` heft de write/edit-begrenzing op; pas
+  daarna staat een overdracht aan de developer toe.
 
 De gate-status is per OMP-sessie en wordt niet overgeërfd door
 kind-sessies. De write/edit-hook van de extensie is daardoor alleen een
@@ -149,8 +154,10 @@ een echte samenvatting.
   first Prototyper dispatch (Triage → Prototyping → Alignment) and
   `approve` after reviewing the returned artifact, at the spike's
   Alignment point. Only after approval does it dispatch the Prototyper
-  continuation for Documentation → Conclusion, and only after that
-  continuation returns may it hand work to the Developer. The extension's
+  continuation for Documentation → Conclusion; when that continuation
+  returns it reports the return via `conclude` — the only action that
+  lifts the write gate — and only after `conclude` may it hand work to
+  the Developer. The extension's
   direct-`write`/`edit` block outside the active prototype directory
   applies only in the session that owns the gate; its state is per OMP
   session and is not inherited by the Prototyper child. The child is

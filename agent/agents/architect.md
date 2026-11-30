@@ -134,14 +134,19 @@ verified progress.
 **Goal:** Clean up the workspace, commit changes, push, and hand off to the next agent.
 
 1. **Cleanup:**
-   Delete temporary files, scratchpads, and diagnostic notes. If recurring
-   script, test, or tool detritus appears, do not just delete it manually:
-   update `.gitignore` or configure the script to write outside tracked
-   directories.
+   Delete only the temporary files, scratchpads, and diagnostic notes
+   created during the current design task; leave pre-existing files and
+   unrelated user work untouched. If recurring script, test, or tool
+   detritus appears, do not just delete it manually: update `.gitignore`
+   or configure the script to write outside tracked directories.
 2. **Commit and Push:**
    Execute the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`). If a remote is configured,
-   run the push command.
+   `docs/project/PROJECT.md` under `## Tooling`). The commit command
+   stages all changes, so first verify via `git status` that the worktree
+   contains only changes owned by this task; if unrelated edits exist,
+   stage and commit only the owned paths explicitly — never commit or
+   push unrelated user work. If a remote is configured, run the push
+   command.
 3. **Handoff:**
    Report an overview of the drafted milestone slices and their dependency
    order, with start instructions for the foundational slice. If independent
