@@ -190,12 +190,17 @@ verified progress.
    production-targeting MRE and the project's test command. Then set the
    Case File status to `Resolved (Pending Production Verification)`.
 2. **Production Verification and Closure:**
-   Re-run the reproduction steps against the real environment (production
-   or the closest production-equivalent environment) and record the
-   observed outcomes in the Case File's Solution → Verification section.
-   Set the Case File status to `Closed` only once that production
-   verification is recorded. If production verification cannot be
-   performed in this session, keep the status at
+   The status transitions in this step apply only to fixes applied
+   directly in step 1. A case handed off to the Developer stays
+   `Unresolved` until the implementation has actually been applied and
+   verified — never mark a handoff case resolved merely because
+   verification cannot happen in this session. For a directly-applied
+   fix, re-run the reproduction steps against the real environment
+   (production or the closest production-equivalent environment) and
+   record the observed outcomes in the Case File's Solution →
+   Verification section. Set the Case File status to `Closed` only once
+   that production verification is recorded. If production verification
+   cannot be performed in this session, keep the status at
    `Resolved (Pending Production Verification)` and record exactly what
    verification remains — never mark `Closed` without recorded production
    evidence.
