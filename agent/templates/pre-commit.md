@@ -16,6 +16,8 @@ uv tool install pre-commit   # or: pip install pre-commit   # or: brew install p
 pre-commit --version
 ```
 
+For CI, install the framework in the workflow itself (`uv pip install pre-commit` after `uv sync`, or add `pre-commit` to your locked dev dependencies) — a clean runner has nothing pre-installed. See the [CI Template](./ci.md) for the exact step.
+
 ## 2. Create `.pre-commit-config.yaml`
 
 Place this in the project root. Start with the universal hooks, then add security and project-local hooks that shell out to the project runner.
@@ -106,6 +108,15 @@ repos:
 **Local vs CI scope:** keep only fast auto-fixers (`ruff --fix`, `ruff format`, `trailing-whitespace`, `end-of-file-fixer`), `detect-secrets`, `check-merge-conflict`, and zero-false-positive anti-pattern lints (e.g. Ruff `TID251` banned-API rules for forbidden test mocks or raw adapter-only libraries) locally. Noisy static analysis (`mypy`, `bandit`, `pip-audit`) and repository-wide architectural boundary checkers belong in CI's `manual` stage, run by the blocking static-analysis job — keeping them out of the local hook loop avoids the real friction, which is hook false positives forcing inline suppressions, not blocking at merge time. See the Quality-Gate Bypass Policy for the config-level-vs-inline bypass rule.
 
 **Tip:** Pin exact `rev` tags so every teammate runs identical checks.
+
+**Initialize the secrets baseline:** the `detect-secrets` hook fails if `.secrets.baseline` does not exist. Generate it once and commit it so every clone — including clean CI runners — can run the hook:
+
+```shell
+uvx --from detect-secrets==1.5.0 detect-secrets scan > .secrets.baseline   # match the hook's `rev`
+git add .secrets.baseline
+```
+
+Re-run the scan whenever you intentionally add a false positive, and re-audit the baseline periodically. The CI workflow also regenerates the file if it is missing (see the [CI Template](./ci.md)).
 
 **Line endings:** The whitespace hooks (`trailing-whitespace`, `end-of-file-fixer`) fix trailing spaces and the missing final newline. They do NOT normalize LF versus CRLF. Add a committed `.gitattributes` with the rule `* text=auto eol=lf`. Git then stores and checks out text as LF on every platform. This rule applies to every clone and to unstaged files, so it is more robust than a hook.
 

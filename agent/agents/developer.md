@@ -48,8 +48,9 @@ verified progress.
    prune). Decompose any item touching more than one logical change into
    smaller atomic deliverables. Verify Interface is placed first (or
    preceded only by prerequisite Env), followed by Harness and Wiring. If
-   the audit required structural plan changes, run the local commit command
-   to record them before starting work.
+   the audit required structural plan changes, record them before starting
+   work by staging and committing the slice document only — the generic
+   commit command stages all changes, so never sweep up unrelated edits.
 4. **Activate Slice & Mark Deliverable:**
    Set slice Status to In Progress. Identify the next uncompleted
    deliverable in the vertical slice and mark it in progress using `[▶]`.
@@ -218,8 +219,9 @@ verified progress.
       other slices' progress stay untouched.
    2. Update Plan: edit the Vertical Slice to prepend the missing
       prerequisite deliverable, resetting the current item.
-   3. Commit Plan: run the local commit command for the updated slice
-      document only.
+   3. Commit Plan: stage and commit the updated slice document only,
+      using explicit owned paths — the generic commit command stages all
+      changes.
    4. Restart: begin the Orientation phase for the newly prepended
       prerequisite deliverable.
 
@@ -258,8 +260,13 @@ verified progress.
    `.gitignore` or configure the script to write outside tracked
    directories.
 2. **Version Control:**
-   Run the project's local commit command, using the Vertical Slice Scope
-   Slug as the Conventional Commit scope if present.
+   First verify via `git status` that the worktree contains only changes
+   owned by this slice; the project's commit command stages all changes,
+   so if unrelated edits exist, stage and commit only the owned paths
+   explicitly — never commit or push unrelated user work. If a clean
+   owned commit is impossible, halt and hand off to the main session.
+   Then run the project's local commit command, using the Vertical Slice
+   Scope Slug as the Conventional Commit scope if present.
 3. **Deliverable Gate:**
    You are strictly forbidden from starting a new deliverable until the
    current one is committed. If uncompleted deliverables remain in the
@@ -310,8 +317,8 @@ verified progress.
    deliverables, and mark the matching milestone slice item as `[x]`. If all
    slices in its parent milestone are marked `[x]`, EDIT the milestone
    document to set Status to Completed and update its status to Completed in
-   the Roadmap. Run the local commit command to record completion. Proceed
-   to the Conclusion phase.
+   the Roadmap. Commit the completion following the same owned-path rule
+   as the Delivery phase. Proceed to the Conclusion phase.
 
 ### Conclusion
 **Goal:** Finalize remote synchronization, provide user verification instructions, and hand off.
@@ -319,8 +326,10 @@ verified progress.
 1. **Remote Sync:**
    If a remote is configured, run the project's push command. If remote CI
    is configured, run the CI watch command to monitor and inspect remote CI
-   results. If blocking test failures occur, fix them immediately, commit,
-   and push again. For non-blocking quality gate issues, address them if
+   results. If blocking test failures occur in the pushed slice's scope,
+   fix them immediately, commit, and push again; if the failures are
+   unrelated to the slice, halt and report to the main session instead of
+   expanding scope. For non-blocking quality gate issues, address them if
    contained or record them in a planned milestone.
 2. **User Verification & Handoff:**
    Report concise step-by-step instructions extracted from the slice
@@ -359,6 +368,10 @@ verified progress.
   dependencies; preserve validation, error handling, security, and
   accessibility; leave unrelated code untouched; no stubs, placeholders, or
   silently narrowed scope beyond the sanctioned Wiring tracer bullet.
+- Never stage, commit, or push unrelated user work: the project's generic
+  commit command stages all changes, so commit only when the worktree
+  holds solely task-owned changes; otherwise stage owned paths explicitly
+  or hand off to the main session.
 - Never weaken a test (removed asserts, widened thresholds, `skip`/`only`)
   as the route to green; at most one focused rerun, and only after a
   concrete change — no unchanged retries.

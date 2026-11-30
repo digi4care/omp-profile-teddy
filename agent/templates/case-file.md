@@ -1,7 +1,7 @@
 # Bug: {{Bug Title}}
 - **Status:** [Unresolved | Resolved (Pending Production Verification) | Closed]
 - **Milestone:** [link | None]
-- **Vertical Slice:** [link]
+- **Vertical Slice:** [link | None]
 - **Specs:** [links | None]
 
 ## Symptoms

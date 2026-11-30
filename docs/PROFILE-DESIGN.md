@@ -40,8 +40,9 @@ De zes rollen:
   Triage → Prototyping → Alignment en rapporteert artefactpad en bewijs;
   de hoofdsessie regelt via de gate op dat Alignment-punt expliciete
   gebruikersgoedkeuring en dispatcht pas daarna het vervolg voor
-  Documentation → Conclusion. Pas na terugkeer van dat vervolg volgt de
-  Developer-overdracht.
+  Documentation → Conclusion. Zodra dat vervolg terugkeert meldt de
+  hoofdsessie dat met `conclude` — alleen `conclude` heft de
+  write/edit-begrenzing op — en pas daarna volgt de Developer-overdracht.
 - **developer** — Orientation → Implementation → Integration →
   Documentation → Delivery → Verification → Conclusion. Eén atomaire
   deliverable tegelijk, Red-Green-Refactor, continuous green via het
@@ -62,15 +63,16 @@ geen vervangers.
 De hoofdsessie routeert op artefact en fase, niet op domeinwoord. De
 fasen van elke rol zijn vaste poorten: een ontwerp zonder
 gebruikersgoedkeuring gaat niet naar de developer; een spike gaat pas na
-een goedgekeurd artefact én een teruggekeerde
-Documentation/Conclusion-vervolgdispatch naar de implementatie; een bug
+een goedgekeurd artefact, een teruggekeerde
+Documentation/Conclusion-vervolgdispatch en de `conclude`-melding
+daarvan naar de implementatie; een bug
 zonder gerepliceerd causaal model krijgt geen productie-fix. De volledige
 routing- en poortregels staan in `agent/RULES.md`.
 
 ## Spike-gate
 
 De extensie `agent/extensions/teddy-spike-gate.ts` levert de custom tool
-`teddy_spike_gate` met twee acties. De hoofdsessie is de enige aanroeper
+`teddy_spike_gate` met drie acties. De hoofdsessie is de enige aanroeper
 en gebruikt de tool rond de Prototyper-handoff:
 
 - `begin(sliceId, scopeSlug)` — aangeroepen door de hoofdsessie vóór de
@@ -84,12 +86,16 @@ en gebruikt de tool rond de Prototyper-handoff:
   hoofdsessie nadat zij het door de eerste dispatch (Triage →
   Prototyping → Alignment) teruggeleverde artefact heeft gelezen en
   beoordeeld. Toont artefact en samenvatting via `ctx.ui.confirm` op het
-  Alignment-punt van de spike. Goedkeuring sluit de gate; de hoofdsessie
-  dispatcht daarna het Prototyper-vervolg voor Documentation →
-  Conclusion, en pas als dat vervolg terugkeert staat een overdracht aan
-  de developer toe. Weigering is definitief voor die spike — stop vóór
+  Alignment-punt van de spike. Goedkeuring laat de gate actief; de
+  hoofdsessie dispatcht daarna het Prototyper-vervolg voor
+  Documentation → Conclusion, terwijl de write/edit-begrenzing van
+  kracht blijft. Weigering is definitief voor die spike — stop vóór
   Documentation/Conclusion en de developer, bewaar het bewijs en wacht
   op nieuwe richting van de gebruiker.
+- `conclude(sliceId)` — aangeroepen door de hoofdsessie zodra het
+  goedgekeurde Prototyper-vervolg voor Documentation → Conclusion is
+  teruggekeerd. Alleen `conclude` heft de write/edit-begrenzing op; pas
+  daarna staat een overdracht aan de developer toe.
 
 Alleen de minimale actieve gate-beslissing wordt gepersisteerd
 (`pi.appendEntry` plus session-start replay); projectartefacten blijven

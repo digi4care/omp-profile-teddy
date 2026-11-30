@@ -55,11 +55,18 @@ verified progress.
    detritus appears, do not just delete it manually: update `.gitignore` or
    configure the script to write outside tracked directories.
 2. **Commit and Push:**
-   Run the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`). If a remote is
-   configured, run the push command. If blocking test failures occur, fix
-   them immediately and push again. For non-blocking quality gate issues,
-   address them if contained or record them in a planned milestone.
+   The project's local commit command (bound in
+   `docs/project/PROJECT.md` under `## Tooling`) stages all changes, so
+   first verify via `git status` that the worktree contains only changes
+   owned by this task; if unrelated edits exist, stage and commit only
+   the owned paths explicitly — never commit or push unrelated user work.
+   If a remote is configured, run the push command, pushing only the
+   approved changes. If blocking test failures caused by this task's
+   changes occur, fix them immediately and push again; if the failures
+   are unrelated to or pre-existing before this task, do not fix them —
+   halt and report to the main session instead of expanding scope. For
+   non-blocking quality gate issues, address them if contained or record
+   them in a planned milestone.
 3. **Completion Notice:**
    Report that the assignment is complete.
 

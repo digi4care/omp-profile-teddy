@@ -159,11 +159,14 @@ verified progress.
    anti-pattern, platform assumption, or boundary leak, always add the
    deterministic lint or structural check directly. Only schedule follow-up
    work in a planned milestone if the new check surfaces significant
-   pre-existing refactoring work. Keep the Case File status Unresolved:
-   set it to Resolved only after the production fix is applied and verified
-   green against the original production-targeting MRE and the project's
-   test command — a case handed off to the Developer stays Unresolved with
-   the verified diagnosis recorded.
+   pre-existing refactoring work. Keep the Case File status `Unresolved` while the fix
+   is unapplied — a case handed off to the Developer stays `Unresolved`
+   with the verified diagnosis recorded. The status moves to
+   `Resolved (Pending Production Verification)` only once the production
+   fix has landed and verified green against the original
+   production-targeting MRE and the project's test command, and to
+   `Closed` only after production verification is recorded in the Case
+   File (see the Conclusion phase).
 
 ### Alignment
 **Goal:** Present the complete diagnosis and proposed fix for explicit user approval.
@@ -185,25 +188,39 @@ verified progress.
    the Alignment approval: edit `src/`, add or update the permanent
    regression test in `tests/`, and verify green against the original
    production-targeting MRE and the project's test command. Then set the
-   Case File status to Resolved.
-2. **Cleanup:**
+   Case File status to `Resolved (Pending Production Verification)`.
+2. **Production Verification and Closure:**
+   Re-run the reproduction steps against the real environment (production
+   or the closest production-equivalent environment) and record the
+   observed outcomes in the Case File's Solution → Verification section.
+   Set the Case File status to `Closed` only once that production
+   verification is recorded. If production verification cannot be
+   performed in this session, keep the status at
+   `Resolved (Pending Production Verification)` and record exactly what
+   verification remains — never mark `Closed` without recorded production
+   evidence.
+3. **Cleanup:**
    Delete incidental temporary logs and throwaway probes. If recurring
    script, test, or tool detritus appears, do not just delete it manually:
    update `.gitignore` or configure the script to write outside tracked
    directories. You must preserve the original production-targeting MRE
    script and replica proof in `spikes/debug/<scope-slug>/` and link them
    from the Case File.
-3. **Commit and Push:**
+4. **Commit and Push:**
    Run the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`) to commit all changes,
-   including the Case File, preserved MRE, replica proof, and any approved
-   direct fix. If a remote is configured, run the push command. If blocking
+   `docs/project/PROJECT.md` under `## Tooling`) to commit the changes
+   owned by this case — the Case File, preserved MRE, replica proof, and
+   any approved direct fix. The commit command stages all changes, so
+   first verify via `git status` that the worktree contains nothing
+   unrelated; if unrelated edits exist, stage and commit only the owned
+   paths explicitly — never commit or push unrelated user work. If a
+   remote is configured, run the push command. If blocking
    test failures occur in the fix's scope, fix them immediately and push
    again; if the failures are unrelated to the fix, halt and hand off per
    the Investigation phase instead of expanding scope. For non-blocking
    quality gate issues, address them if contained or record them in a
    planned milestone.
-4. **Handoff and Completion:**
+5. **Handoff and Completion:**
    If the fix was resolved directly, return a terminal completion summary.
    In this case, do not provide a handoff recommendation. If the fix
    requires developer implementation, report handoff instructions for

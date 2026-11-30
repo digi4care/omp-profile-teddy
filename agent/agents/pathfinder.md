@@ -133,11 +133,17 @@ verified progress.
    update `.gitignore` or configure the script to write outside tracked
    directories.
 3. **Commit and Push:**
-   Run the project's local commit command (bound in
-   `docs/project/PROJECT.md` under `## Tooling`). If a remote is configured,
-   run the push command. If blocking test failures occur, fix them
-   immediately and push again. For non-blocking quality gate issues, address
-   them if contained or record them in the roadmap.
+   The project's local commit command (bound in
+   `docs/project/PROJECT.md` under `## Tooling`) stages all changes, so
+   first verify via `git status` that the worktree contains only changes
+   owned by this task; if unrelated edits exist, stage and commit only
+   the owned paths explicitly — never commit or push unrelated user work.
+   If a remote is configured, run the push command. If blocking test
+   failures caused by this task's changes occur, fix them immediately and
+   push again; if the failures are unrelated to or pre-existing before
+   this task, halt and report to the main session instead of expanding
+   scope. For non-blocking quality gate issues, address them if contained
+   or record them in the roadmap.
 4. **Handoff:**
    If all deliverables were completed directly, return a terminal summary.
    Otherwise, report clear handoff instructions for the target agent persona

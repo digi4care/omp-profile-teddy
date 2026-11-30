@@ -15,8 +15,10 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
  *   Documentation → Conclusion continuation, but direct writes stay scoped to
  *   the prototype directory. Denial is terminal for that spike — the model
  *   must stop and wait for new user direction, and cannot reset the denial by
- *   re-approving or re-beginning the same slice. Without an interactive UI the
- *   decision is denied.
+ *   re-approving or re-beginning the same slice. Gate state is revalidated
+ *   after the UI prompt resolves, so a denial recorded by an overlapping
+ *   approve call always wins over a later-completing approval prompt. Without
+ *   an interactive UI the decision is denied.
  * - `conclude(sliceId)` records that the Documentation → Conclusion
  *   continuation has returned. Only then does the spike become `approved`,
  *   lifting the direct write/edit gate so the Developer handoff can proceed.
@@ -339,19 +341,34 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 					)
 				: false;
 
-			const record: GateRecord = {
-				...current,
-				status: approved ? "continuation" : "denied",
-				artifactPath: resolvedArtifact,
-				summary,
-				decidedAt,
-			};
-			const deniedSliceIds = approved
-				? state.deniedSliceIds
-				: [...state.deniedSliceIds, params.sliceId];
-			persist(pi, sessionId, { current: record, deniedSliceIds });
+			// Revalidate after the prompt: an overlapping approve call may have
+			// resolved while this prompt was open. A recorded denial is terminal
+			// and must never be replaced by a later completion of an overlapping
+			// approval prompt.
+			const latest = sessions.get(sessionId) ?? state;
+			const latestCurrent = latest.current;
+			if (latest.deniedSliceIds.includes(params.sliceId)) {
+				return textResult(
+					`Spike "${params.sliceId}" was already denied by the user; that decision is terminal and cannot be replaced by this overlapping approval prompt. Stop and wait for new user direction.`,
+					{ action: "approve", sliceId: params.sliceId, status: "denied" },
+					true,
+				);
+			}
 
 			if (!approved) {
+				// Denial wins even if an overlapping prompt was approved meanwhile:
+				// record it so a denial can never be overwritten by an approval.
+				const record: GateRecord = {
+					...(latestCurrent?.sliceId === params.sliceId ? latestCurrent : current),
+					status: "denied",
+					artifactPath: resolvedArtifact,
+					summary,
+					decidedAt,
+				};
+				persist(pi, sessionId, {
+					current: record,
+					deniedSliceIds: [...latest.deniedSliceIds, params.sliceId],
+				});
 				const reason = ctx.hasUI
 					? "The user denied this spike."
 					: "No interactive UI is available, so the spike is denied.";
@@ -360,6 +377,26 @@ export default function teddySpikeGate(pi: ExtensionAPI) {
 					{ action: "approve", ...record },
 				);
 			}
+
+			if (
+				!latestCurrent ||
+				latestCurrent.sliceId !== params.sliceId ||
+				latestCurrent.status !== "active"
+			) {
+				return textResult(
+					`Gate state for "${params.sliceId}" changed while the approval prompt was open (an overlapping approve already resolved); this approval was not applied. Check the current gate state before continuing.`,
+					{ action: "approve", sliceId: params.sliceId },
+					true,
+				);
+			}
+			const record: GateRecord = {
+				...latestCurrent,
+				status: "continuation",
+				artifactPath: resolvedArtifact,
+				summary,
+				decidedAt,
+			};
+			persist(pi, sessionId, { current: record, deniedSliceIds: latest.deniedSliceIds });
 			return textResult(
 				`Spike "${params.sliceId}" approved by the user. The main session may now dispatch the Prototyper Documentation → Conclusion continuation for slice "${params.sliceId}". Direct write/edit calls remain limited to the prototype directory until the continuation returns and is reported via teddy_spike_gate conclude; hand off to the Developer only after that.`,
 				{ action: "approve", ...record },

@@ -156,16 +156,22 @@ session's `approve` succeeded on the Alignment artifact.
 This phase runs only in the continuation dispatch, after approval.
 
 1. **Cleanup:**
-   Delete scratch files and unapproved probes, preserving the approved
-   prototype directory under `spikes/prototypes/<scope-slug>/` as the
-   reference artifact for the Developer handoff. If recurring script,
-   test, or tool detritus appears, do not just delete it manually: update
-   `.gitignore` or configure the script to write outside tracked
-   directories.
+   Delete only the scratch files and unapproved probes created during
+   this spike, preserving the approved prototype directory under
+   `spikes/prototypes/<scope-slug>/` as the reference artifact for the
+   Developer handoff. Leave pre-existing files and unrelated user work
+   untouched. If recurring script, test, or tool detritus appears, do not
+   edit `.gitignore` or scripts outside the approved spike and docs
+   scope: delete only detritus this spike created and report the
+   recurring pattern to the main session instead.
 2. **Commit and Push:**
    Commit and push the spike artifacts and finalized docs using the
    project's commands bound in `docs/project/PROJECT.md` under
-   `## Tooling`. If a remote is configured, push as well.
+   `## Tooling`. The generic commit command stages all changes, so first
+   verify via `git status` that the worktree contains only spike-owned
+   changes; if unrelated edits exist, stage and commit only the owned
+   paths explicitly — never commit or push unrelated user work. If a
+   remote is configured, push as well.
 3. **Handoff:**
    Report to the main session: the slice ID, the artifact path carrying
    the findings, a concise summary of the validated slice and component
