@@ -5,6 +5,8 @@ practices. The main session routes work across six domain leads, each backed
 by a lazy charter skill; subagent spawning is bounded by
 `task.maxRecursionDepth: 2` (main → domain lead → leaf worker).
 
+Current package version: **2.0.0** (see [`CHANGELOG.md`](CHANGELOG.md)).
+
 ## When to choose it
 
 Choose Teddy when you want the six-domain studio with stronger planning
@@ -25,7 +27,7 @@ sibling names are `digital-product-studio` and
   Approved implementation goes to `engineering`, verification to `qa`,
   experience to `design`, text to `content`, market work to `marketing`.
   Cross-domain decomposition and integration stay with the main session
-  (`profile/agent/RULES.md`).
+  (`agent/RULES.md`).
 - **Scope guard** — the user's requested outcome is the fixed reference for
   planning, delegation, and final review; the smallest complete scope is
   chosen, and additions require explicit user approval.
@@ -34,7 +36,7 @@ sibling names are `digital-product-studio` and
   new boundaries, significant quality attributes, material technical uncertainty,
   hard-to-reverse decisions), then inspects the as-built state and maps requirements
   → components/files → work items → verification. Small, well-understood work skips it
-  (`profile/agent/agents/engineering.md`).
+  (`agent/agents/engineering.md`).
 - **Traceability** — when routed a plan pre-build, QA reviews
   requirement → acceptance → verification traceability; the final review
   reconciles the whole briefing criteria inventory before completion.
@@ -53,18 +55,20 @@ sibling names are `digital-product-studio` and
 ## Installation
 
 Requires the `omp-profile` CLI (see the installer repository README for install
-instructions). Run these commands from the repository root; `profile/` is the
-installer source root. `config.yml` defines no default profile, so pass your own.
+instructions). Run these commands from the repository root, which is the
+installer source root. `config.yml` defines no default profile, so pass your
+own. To install from GitHub instead of a local checkout, use the remote
+source `github:digi4care/omp-profile-teddy` in place of `--source .`.
 
 ```sh
 # Preview the planned changes first
 omp-profile install --profile teddy \
-  --source ./profile \
+  --source . \
   --target-profile teddy --dry-run
 
 # Install for real
 omp-profile install --profile teddy \
-  --source ./profile \
+  --source . \
   --target-profile teddy
 ```
 
@@ -72,32 +76,31 @@ Optionally pass `--alias <name>` to create an executable wrapper that
 launches OMP with the target profile, or `--agent-dir <path>` instead of
 `--target-profile` to install into an explicit agent directory.
 
-Only `profile/agent/` is installed. Keep profile-specific design records in
+Only `agent/` is installed. Keep profile-specific design records in
 the repository-root `docs/`, outside the source payload.
 
 ## Limits
 
 - Spawning is bounded to main → domain lead → leaf worker
   (`task.maxRecursionDepth: 2`); only domain leads may spawn generic `task`
-  workers, and only within their own domain (`profile/agent/RULES.md`).
-- Model routes in `profile/agent/config.yml` are machine-specific; adjust them when
+  workers, and only within their own domain (`agent/RULES.md`).
+- Model routes in `agent/config.yml` are machine-specific; adjust them when
   applying the overlay on another machine.
 - Worktree isolation applies only when an assignment explicitly requests it
-  (`profile/agent/config.yml`).
+  (`agent/config.yml`).
 - Architecture planning is conditional, not a default gate: small,
-  well-understood work skips it (`profile/agent/agents/engineering.md`).
+  well-understood work skips it (`agent/agents/engineering.md`).
 
 ## Package files
 
-The repository root contains this human-facing README and profile-specific
-design records in `docs/`. The `profile/` directory is the installer source
-root, with `config.yml`, one `CHANGELOG.md`, and the `agent/` payload. Pass
-`--source ./profile` from the repository root; only `profile/agent/` is
-installed.
+The repository root is the installer source root: it contains this
+human-facing README, the manifest `config.yml`, one `CHANGELOG.md`, the
+`agent/` payload, and profile-specific design records in `docs/`. Pass
+`--source .` from the repository root; only `agent/` is installed.
 
-- [`profile/config.yml`](profile/config.yml) — package manifest metadata and description
-- [`profile/CHANGELOG.md`](profile/CHANGELOG.md) — the package's single changelog, beside the manifest
-- [`profile/agent/RULES.md`](profile/agent/RULES.md) — top-level orchestration policy
-- [`profile/agent/config.yml`](profile/agent/config.yml) — task and model-role overlay
-- [`profile/agent/agents/`](profile/agent/agents/) — domain-lead agent definitions
-- [`profile/agent/skills/`](profile/agent/skills/) — autoloaded domain charters
+- [`config.yml`](config.yml) — package manifest metadata and description
+- [`CHANGELOG.md`](CHANGELOG.md) — the package's single changelog, beside the manifest
+- [`agent/RULES.md`](agent/RULES.md) — top-level orchestration policy
+- [`agent/config.yml`](agent/config.yml) — task and model-role overlay
+- [`agent/agents/`](agent/agents/) — domain-lead agent definitions
+- [`agent/skills/`](agent/skills/) — autoloaded domain charters
