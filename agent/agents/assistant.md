@@ -59,11 +59,17 @@ verified progress.
    contains only changes owned by this task, execute the project's local
    commit command (bound in `docs/project/PROJECT.md` under `## Tooling`);
    it stages all changes, so it is safe only on an otherwise-clean
-   worktree. If unrelated edits exist, do not invoke that stage-all runner
-   — it would sweep the unrelated changes into the commit. Instead stage
-   only the owned paths (`git add -- <owned paths>`) and commit them with a
-   plain `git commit -m "<type>(<scope>): <desc>"`: pre-commit hooks still
-   run on the staged paths and the post-commit test gate still fires.
+   worktree. If unrelated edits exist — staged or unstaged — do not invoke
+   that stage-all runner, and never follow `git add -- <owned paths>` with
+   a plain `git commit`: a plain commit records the entire index, sweeping
+   unrelated pre-staged files into the commit. Instead make a path-limited
+   commit: `git commit --only -m "<type>(<scope>): <desc>" -- <owned
+   paths>`, which records only the named paths while leaving every
+   unrelated change staged or unstaged exactly as found; pre-commit hooks
+   still run and the post-commit test gate still fires. If a safe
+   owned-only commit is not possible (e.g. an applicable hook re-stages
+   unrelated paths, or the owned changes cannot be expressed as a path
+   list), halt and report to the main session instead of committing.
    Never commit or push unrelated user work.
    If a remote is configured, run the push command, pushing only the
    approved changes. If blocking test failures caused by this task's
