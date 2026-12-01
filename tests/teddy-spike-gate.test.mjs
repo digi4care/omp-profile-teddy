@@ -193,6 +193,21 @@ for (const status of ["active", "continuation"]) {
 			null,
 		],
 		[
+			"an apply-patch update header with a quoted path",
+			`[*** Update File: "spikes/prototypes/${scopeSlug}/experiment.md"#AB12]`,
+			`"spikes/prototypes/${scopeSlug}/experiment.md"`,
+		],
+		[
+			"a quoted prototype-directory path with trailing whitespace",
+			`["spikes/prototypes/${scopeSlug} "#AB12]`,
+			`spikes/prototypes/${scopeSlug} `,
+		],
+		[
+			"an apply-patch move header",
+			`[*** Move File to: spikes/prototypes/${scopeSlug}/experiment.md#AB12]`,
+			`Move File to: spikes/prototypes/${scopeSlug}/experiment.md`,
+		],
+		[
 			"an in-scope path with an unmatched opening bracket",
 			`[spikes/prototypes/${scopeSlug}/a[b.ts#AB12]`,
 			null,

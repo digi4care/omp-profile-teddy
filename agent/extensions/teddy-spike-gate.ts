@@ -88,6 +88,11 @@ function rustTrim(value: string): string {
 	return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 }
 
+/** Rust `str::trim_start`: strip leading Unicode White_Space only. */
+function rustTrimStart(value: string): string {
+	return value.replace(/^\p{White_Space}+/u, "");
+}
+
 /** Hashline header tag: exactly four ASCII hex digits after the final `#`, either case. */
 const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
 
@@ -95,18 +100,18 @@ const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
  * Apply-patch framing that OMP's `strip_apply_patch_path_noise` removes from
  * a header path: up to three leading `*` characters plus a known label.
  */
-const APPLY_PATCH_LABELS = ["Update File:", "Add File:", "Delete File:", "Move to:", "Move File to:"];
+const APPLY_PATCH_LABELS = ["Update File:", "Add File:", "Delete File:", "Move to:"];
 
 /** Strip up to three leading stars and one apply-patch label from a header path. */
 function stripApplyPatchPathNoise(value: string): string {
-	let result = value;
+	let result = rustTrimStart(value);
 	for (let stars = 0; stars < 3 && result.startsWith("*"); stars += 1) {
 		result = result.slice(1);
 	}
-	result = rustTrim(result);
+	result = rustTrimStart(result);
 	for (const label of APPLY_PATCH_LABELS) {
 		if (result.startsWith(label)) {
-			result = rustTrim(result.slice(label.length));
+			result = rustTrimStart(result.slice(label.length));
 			break;
 		}
 	}
@@ -128,17 +133,16 @@ function unquotePath(value: string): string | undefined {
 
 /**
  * Normalize a hashline header path like OMP v19.4's `normalize_hashline_path`
- * after `split_header_tag` has split off the final `#TAG`: strip apply-patch
- * noise (up to three leading stars plus a label such as `Update File:`),
- * remove matching outer quotes, and trim Rust whitespace throughout.
+ * after `split_header_tag` has split off the final `#TAG`:
+ * `strip_apply_patch_path_noise(unquote(raw.trim()))` — trim the original
+ * text, remove matching outer quotes (unmatched or mismatched quotes stay
+ * unchanged), then strip apply-patch noise exactly once. Noise stripping
+ * trim-starts only: trailing whitespace inside matching quotes is preserved,
+ * so a quoted path with a trailing space stays a distinct target.
  */
 function normalizeHashlinePath(value: string): string {
-	let result = stripApplyPatchPathNoise(rustTrim(value));
-	const unquoted = unquotePath(result);
-	if (unquoted !== undefined) {
-		result = stripApplyPatchPathNoise(rustTrim(unquoted));
-	}
-	return rustTrim(result);
+	const trimmed = rustTrim(value);
+	return stripApplyPatchPathNoise(unquotePath(trimmed) ?? trimmed);
 }
 
 /**
