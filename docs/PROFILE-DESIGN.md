@@ -161,7 +161,9 @@ Updaten van een bestaande installatie vereist de install-ID:
 omp-profile update --install-id omp-teddy
 ```
 
-Het contract staat in `PACKAGE-CONTRACT.md`. Versies staan in
+Het contract staat in de canonieke
+[profielpakketspecificatie](https://github.com/digi4care/omp-profile-installer/blob/main/omp-profile-example/docs/PROFILE-PACKAGE-SPEC.md)
+in de installer-repository. Versies staan in
 `config.yml` en `CHANGELOG.md`.
 
 ## Bestanden
