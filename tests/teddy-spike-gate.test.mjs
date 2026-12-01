@@ -150,7 +150,7 @@ for (const status of ["active", "continuation"]) {
 				toolName: "edit",
 				input: hashlineEdit(
 					`spikes/prototypes/${scopeSlug}/experiment.md`,
-					"PUT 1.=1:\n+\uFEFF[spikes/prototypes/outside#BEEF]",
+					"PUT 1.=1:\n\uFEFF[spikes/prototypes/outside#BEEF]",
 				),
 			},
 			harness.ctx,
