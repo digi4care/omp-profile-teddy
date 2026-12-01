@@ -203,6 +203,11 @@ for (const status of ["active", "continuation"]) {
 			`"spikes/prototypes/${scopeSlug}/experiment.md"`,
 		],
 		[
+			"a quoted path with leading whitespace before four stars",
+			`[" ****spikes/prototypes/${scopeSlug}/pwn.ts"#AB12]`,
+			`*spikes/prototypes/${scopeSlug}/pwn.ts`,
+		],
+		[
 			"an apply-patch update header with stars after the label",
 			`[*** Update File: *** spikes/prototypes/${scopeSlug}/experiment.md#AB12]`,
 			null,
