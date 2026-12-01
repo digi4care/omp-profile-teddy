@@ -59,7 +59,7 @@ voorval is later opgelost: 3.0.1 is op die bron gepubliceerd en op
 
 ```
 README.md                                   aangescherpt (dit traject)
-PACKAGE-CONTRACT.md                         ongewijzigd
+PACKAGE-CONTRACT.md                         ongewijzigd (inmiddels verwijderd; zie notitie onder)
 CHANGELOG.md                                3.0.0-entry toegevoegd
 config.yml                                  versie 3.0.0, lifecycle-beschrijving
 docs/
@@ -82,6 +82,12 @@ agent/                                      enige geïnstalleerde payload
 Deze structuur is die van 3.0.0/3.0.1; de 4.0.0-port heeft de charters
 verwijderd en de zes eigen templates vervangen door de tien
 upstream-templates (§9).
+
+**Notitie (2026-12-01):** `PACKAGE-CONTRACT.md` is inmiddels als verweesd
+document verwijderd; de canonieke
+[profielpakketspecificatie](https://github.com/digi4care/omp-profile-installer/blob/main/omp-profile-example/docs/PROFILE-PACKAGE-SPEC.md)
+in de installer-repository is leidend voor het pakketcontract. De
+vermelding in de structuur hierboven beschrijft de historische toestand.
 
 De pakketstructuur zelf voldeed al aan het contract (repositoryroot als
 installatiebron; alleen `agent/` installeert) en is niet verplaatst.
