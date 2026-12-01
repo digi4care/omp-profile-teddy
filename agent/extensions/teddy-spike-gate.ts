@@ -88,8 +88,8 @@ function rustTrim(value: string): string {
 	return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 }
 
-/** Hashline header tag: exactly four uppercase hex digits after the final `#`. */
-const HASHLINE_TAG_PATTERN = /^[0-9A-F]{4}$/;
+/** Hashline header tag: exactly four ASCII hex digits after the final `#`, either case. */
+const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
 
 /** Paths may contain `[`/`]` only in balanced pairs; anything else is not a verifiable path. */
 function hasBalancedBrackets(value: string): boolean {
@@ -107,12 +107,14 @@ function hasBalancedBrackets(value: string): boolean {
 /**
  * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
  * source header and each `MV` destination. A header's path runs up to the
- * LAST `#`, whose suffix must be the four-uppercase-hex tag, so paths may
- * contain `#` and balanced brackets. An `MV` operation is recognized when
- * `MV` is followed by any Unicode White_Space code point (matching Rust's
- * `char::is_whitespace`, including U+0085, which JS `\s` omits) or end of
- * line, matching the upstream OMP tokenizer, so a separator cannot smuggle
- * a destination past extraction. `MV` destinations
+ * LAST `#`, whose suffix must be the four-hex-digit tag (uppercase or
+ * lowercase), so paths may contain `#` and balanced brackets. An `MV`
+ * operation is recognized when `MV` is followed by any Unicode White_Space
+ * code point (matching Rust's `char::is_whitespace`, including U+0085, which
+ * JS `\s` omits), a colon (the tokenizer's `keyword_tail`, which is passed
+ * on with the rest of the line), or end of line, matching the upstream OMP
+ * tokenizer, so a separator cannot smuggle a destination past extraction.
+ * `MV` destinations
  * containing spaces are quoted with matching single or double quotes, which
  * are stripped before validation. Lines that look like a target but cannot
  * be parsed (a
@@ -121,7 +123,7 @@ function hasBalancedBrackets(value: string): boolean {
  * quoted destination, or a bare destination containing whitespace) are
  * reported as malformed so the caller can reject targets it cannot verify.
  * A line that starts with `[` but is not a complete valid header — no tag,
- * a tag that is not exactly four uppercase hex digits, a missing closing
+ * a tag that is not exactly four hex digits, a missing closing
  * `]`, or trailing text after the closing bracket — is likewise malformed
  * rather than silently ignored.
  */
@@ -129,7 +131,13 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 	const targets: string[] = [];
 	const malformed: string[] = [];
 	for (const rawLine of patch.split("\n")) {
-		const line = rustTrim(rawLine);
+		// OMP's patch parsing removes one leading U+FEFF BOM from each row
+		// before scanning it. U+FEFF is not Unicode White_Space, so neither
+		// Rust's trim nor rustTrim removes it: without this, a BOM-prefixed
+		// `[PATH#TAG]` header would not start with `[` and its target would
+		// slip past extraction.
+		const row = rawLine.startsWith("\uFEFF") ? rawLine.slice(1) : rawLine;
+		const line = rustTrim(row);
 		if (line.startsWith("[")) {
 			if (line.endsWith("]")) {
 				const inner = line.slice(1, -1);
@@ -150,9 +158,12 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 			}
 			continue;
 		}
-		if (line.startsWith("MV") && (line.length === 2 || RUST_WHITESPACE.test(line[2]))) {
-			// Rust's tokenizer consumes the separator itself, so the
-			// destination begins after any leading White_Space run.
+		if (line.startsWith("MV") && (line.length === 2 || RUST_WHITESPACE.test(line[2]) || line[2] === ":")) {
+			// Rust's tokenizer accepts a colon directly after the `MV` keyword
+			// (its keyword_tail) and passes the rest — including the colon — to
+			// move-path parsing, so the colon stays part of the raw destination
+			// here as well. It also consumes a whitespace separator itself, so
+			// the destination begins after any leading White_Space run.
 			const rest = rustTrim(line.slice(2));
 			const quote = rest[0];
 			if (quote === '"' || quote === "'") {
