@@ -196,6 +196,8 @@ for (const status of ["active", "continuation"]) {
 	});
 	for (const [description, malformedHeader] of [
 		["a missing closing bracket", "[src/unrelated-feature.ts#CD34"],
+		["an untagged unclosed header", "[src/unrelated-feature.ts"],
+		["a short-tag unclosed header", "[src/unrelated-feature.ts#CD3"],
 		["trailing garbage", "[src/unrelated-feature.ts#CD34] trailing"],
 	]) {
 		test(`hashline edits reject ${description} headers after an in-scope header while ${status}`, async (t) => {
