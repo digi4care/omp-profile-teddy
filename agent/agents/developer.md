@@ -222,17 +222,35 @@ verified progress.
       `git stash` or otherwise move, reset, or set aside the uncommitted
       deliverable changes to obtain the baseline. Remove the temporary
       worktree (`git worktree remove`) once the check finishes.
-   2. Comparability Rule: compare only identical, unchanged tests — the
-      same test, unmodified between HEAD and the current worktree — that
-      execute successfully in both worktrees. A test that was added,
-      modified, or is missing on either side, or that fails to collect,
-      set up, or otherwise execute successfully in either worktree, is
-      not comparable and proves nothing in either direction.
+   2. Comparability Rule: a test is comparable only when BOTH conditions
+      hold: (a) identical, unchanged test content — the same test, with
+      the same assertions, unmodified between HEAD and the current
+      worktree; and (b) successful collection, setup, and deterministic
+      execution in both worktrees. Assertion pass/fail does not affect
+      comparability: a test that collects, sets up, and runs to an
+      assertion outcome counts as having executed successfully in either
+      outcome, so pass-at-HEAD/fail-current and identical fail-at-both
+      contrasts are both comparable. A test that was added, modified, or
+      is missing on either side, or whose collection, setup, or
+      deterministic execution fails in either worktree, is not
+      comparable and proves nothing in either direction.
    3. Verdict:
       - **Slice-caused regression (conclusive):** an identical unchanged
-        test passes at HEAD and fails in the current worktree — the
-        regression is demonstrably caused by this slice. Proceed to
-        Fault Evaluation and the targeted recovery it selects.
+        test passes at HEAD and fails in the current worktree. Before
+        accepting this verdict, verify ownership of the delta: inspect
+        the uncommitted changes (for example `git status` and
+        `git diff HEAD`) and confirm that every current change that
+        could influence the failing test belongs to this deliverable's
+        owned scope. If any unrelated uncommitted source, configuration,
+        dependency, or environment change could affect the failing
+        test, the pass-at-HEAD/fail-current contrast does not isolate
+        this slice as the cause — treat the result as Inconclusive:
+        preserve all work exactly as it stands, halt, and report the
+        failure output, baseline evidence, and the unrelated changes to
+        the main session. Only when the deliverable-owned delta is the
+        sole candidate cause is the regression demonstrably caused by
+        this slice; proceed to Fault Evaluation and the targeted
+        recovery it selects.
       - **Pre-existing failure:** an identical unchanged test already
         fails on the clean HEAD baseline; the failure was not caused by
         this slice. Preserve the current deliverable's work untouched in
@@ -246,9 +264,12 @@ verified progress.
         session has routed and resolved the external cause.
       - **Inconclusive:** no comparable unchanged test exists — the
         failing tests are new, modified, or missing on one side, or
-        collection or setup failures prevent successful execution in
-        either worktree. Never classify causality from absent or
-        incomparable test results. Preserve all current work exactly as
+        collection, setup, or deterministic execution failures prevent
+        successful execution in either worktree — or comparability
+        holds but unrelated changes outside the deliverable-owned delta
+        prevent isolating the slice as the cause. Never classify
+        causality from absent, incomparable, or non-isolating test
+        results. Preserve all current work exactly as
         it stands — do not stash, reset, or discard anything — halt, and
         report the failure output and baseline evidence to the main
         session for routing.

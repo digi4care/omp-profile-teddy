@@ -78,14 +78,6 @@ function prototypeDir(cwd: string, scopeSlug: string): string {
 /** Hashline header tag: exactly four uppercase hex digits after the final `#`. */
 const HASHLINE_TAG_PATTERN = /^[0-9A-F]{4}$/;
 
-/**
- * Tag-like `#` in a line that is not a complete header: four hex digits
- * (uppercase or lowercase, mirroring the upstream tokenizer's header
- * recognition) bounded by `]`, whitespace, or end of line. Lines carrying
- * one are attempted headers and must not be silently ignored.
- */
-const TAG_LIKE_PATTERN = /#[0-9A-Fa-f]{4}(?=[\]\s]|$)/;
-
 /** Paths may contain `[`/`]` only in balanced pairs; anything else is not a verifiable path. */
 function hasBalancedBrackets(value: string): boolean {
 	let depth = 0;
@@ -110,9 +102,10 @@ function hasBalancedBrackets(value: string): boolean {
  * an `MV` line without a destination, broken or mismatched quoting, an empty
  * quoted destination, or a bare destination containing whitespace) are
  * reported as malformed so the caller can reject targets it cannot verify.
- * A line that starts with `[` and carries a tag-like `#` but is not a
- * complete header — its closing `]` is missing or text follows the closing
- * bracket — is likewise malformed rather than silently ignored.
+ * A line that starts with `[` but is not a complete valid header — no tag,
+ * a tag that is not exactly four uppercase hex digits, a missing closing
+ * `]`, or trailing text after the closing bracket — is likewise malformed
+ * rather than silently ignored.
  */
 function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
 	const targets: string[] = [];
@@ -130,9 +123,11 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 				} else {
 					malformed.push(line);
 				}
-			} else if (TAG_LIKE_PATTERN.test(line)) {
-				// Attempted header without a closing `]` (or with trailing text
-				// after it): block it instead of letting it pass unverified.
+			} else {
+				// Any other `[`-starting line is an attempted header that does
+				// not parse as a complete valid tagged header (no tag, a short
+				// or otherwise invalid tag, a missing closing `]`, or trailing
+				// garbage): block it instead of letting it pass unverified.
 				malformed.push(line);
 			}
 			continue;
