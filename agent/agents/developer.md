@@ -260,21 +260,22 @@ verified progress.
         for incidental differences such as paths, line numbers, or
         timing values; the failure was not caused by this slice.
       - **Deliverable-owned non-comparable failure:** a new or modified test
-        has no unchanged HEAD counterpart. If diagnosis confirms the needed
-        test or in-scope component repair remains within the approved
-        deliverable, classify it separately as a Local-Recovery candidate
-        under Step 5 — not as Inconclusive. Otherwise, classify it as
-        Inconclusive.
+        has no unchanged HEAD counterpart. If the test collects, sets up, and
+        executes deterministically in the current worktree, and diagnosis
+        confirms the needed test or in-scope component repair remains within
+        the approved deliverable, classify it separately as a
+        Local-Recovery candidate under Step 5 — not as Inconclusive.
+        Otherwise classify it as Inconclusive.
       - **Inconclusive:** no comparable unchanged test exists and the failure
-        is not a confirmed in-scope deliverable-owned non-comparable failure,
-        or collection, setup, or deterministic execution failures prevent
-        successful execution in either worktree; or a comparable unchanged
-        test fails on both sides but with a mismatched failure signature
-        (different failed assertion or error, or materially different
-        relevant failure output); or comparability holds but unrelated
-        changes outside the deliverable-owned delta prevent isolating the
-        slice as the cause. Never classify causality from absent,
-        incomparable, non-isolating, or signature-mismatched test results.
+        is not a confirmed in-scope deliverable-owned non-comparable failure;
+        or collection, setup, or deterministic execution fails in a worktree
+        where the test exists; or a comparable unchanged test fails on both
+        sides but with a mismatched failure signature (different failed
+        assertion or error, or materially different relevant failure
+        output); or comparability holds but unrelated changes outside the
+        deliverable-owned delta prevent isolating the slice as the cause.
+        Never classify causality from absent, incomparable, non-isolating,
+        or signature-mismatched test results.
    4. Aggregation Rule: after every current failure has a verdict,
       choose the recovery path from the aggregate — never from a single
       failure:
@@ -296,24 +297,28 @@ verified progress.
         repair.
    5. Deliverable-Owned Non-Comparable Failures: a new or modified test
       owned by this deliverable that fails cannot establish baseline
-      causality — it has no unchanged HEAD counterpart. When diagnosis
-      confirms that the needed repair (to the test itself or to in-scope
-      components) remains within the approved deliverable scope, such
-      failures may enter non-destructive Local Recovery. They can never
-      by themselves trigger Systemic Recovery or any discard of work; if
-      their repair would require changes outside the deliverable scope,
-      classify them as Inconclusive under the Aggregation Rule.
+      causality — it has no unchanged HEAD counterpart. Only when the test
+      collects, sets up, and executes deterministically in the current
+      worktree, and diagnosis confirms the needed repair (to the test itself
+      or to in-scope components) remains within the approved deliverable
+      scope, may it enter non-destructive Local Recovery. Such a failure
+      can never by itself trigger Systemic Recovery or any discard of work.
+      If its repair would require changes outside the deliverable scope, or
+      execution is inconclusive, classify it as Inconclusive under the
+      Aggregation Rule.
 3. **Fault Evaluation:**
    Reached only when the Aggregation Rule permits proceeding. Investigate
-   the aggregated failures to classify whether recovery is systemic or
-   local using this empirical rule: if fixing the global suite requires
-   modifying any application code outside the exact scope of your current
-   deliverable, it is a Systemic Regression. If every fix only requires
-   modifying the current deliverable components or updating existing test
-   files, it is a Local Flaw. A failure set consisting solely of
-   deliverable-owned non-comparable tests is always a Local Flaw
-   candidate — those failures can never trigger Systemic Recovery on
-   their own.
+   the aggregated failures to classify recovery. If any
+   deliverable-owned non-comparable failure is present, recovery is
+   Local-only: when every needed repair remains in scope, handle the whole
+   failure set through Local Recovery; if any needed repair is outside
+   scope, halt and report to the main session with all work preserved.
+   Never enter Systemic Recovery or discard work while a non-comparable
+   failure is in the aggregate. Otherwise, if fixing the global suite
+   requires modifying application code outside the exact scope of the
+   current deliverable, it is a Systemic Regression; if every fix only
+   requires modifying current deliverable components or updating existing
+   test files, it is a Local Flaw.
 4. **Local Recovery:**
    If classified as a Local Flaw, surgically edit the broken tests or
    in-scope components to resolve the discrepancy — including
@@ -323,8 +328,9 @@ verified progress.
 5. **Systemic Recovery:**
    If classified as a Systemic Regression, the Baseline Causality Gate
    has already proven via the aggregated verdicts that every failure is
-   slice-caused with no pre-existing or inconclusive failure present;
-   recover while preserving all work outside the failed deliverable:
+   slice-caused, with no pre-existing, inconclusive, or deliverable-owned
+   non-comparable failure present; recover while preserving all work
+   outside the failed deliverable:
    1. Discard Code: discard only the uncommitted code and test changes
       belonging to the failed deliverable, back to the last clean green
       commit. Never discard unrelated uncommitted work — user changes or
