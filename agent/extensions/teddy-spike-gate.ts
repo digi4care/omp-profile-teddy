@@ -105,11 +105,11 @@ const APPLY_PATCH_LABEL_PATTERN = /^(?:update|add|delete|move)[^A-Za-z0-9]*(?:fi
 
 /** Strip up to three leading stars and following Rust whitespace. */
 function stripPathStars(value: string): string {
-	let result = rustTrimStart(value);
-	for (let stars = 0; stars < 3 && result.startsWith("*"); stars += 1) {
-		result = result.slice(1);
+	let stars = 0;
+	while (stars < 3 && value[stars] === "*") {
+		stars += 1;
 	}
-	return rustTrimStart(result);
+	return rustTrimStart(value.slice(stars));
 }
 
 /** Strip OMP's optional operation label, then its second star prefix. */
