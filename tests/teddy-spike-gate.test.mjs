@@ -194,6 +194,81 @@ for (const status of ["active", "continuation"]) {
 		assert.equal(result?.block, true);
 		assert.match(result.reason, /src\/unrelated-feature\.ts/);
 	});
+	for (const [description, malformedHeader] of [
+		["a missing closing bracket", "[src/unrelated-feature.ts#CD34"],
+		["trailing garbage", "[src/unrelated-feature.ts#CD34] trailing"],
+	]) {
+		test(`hashline edits reject ${description} headers after an in-scope header while ${status}`, async (t) => {
+			const harness = await createHarness(t, true);
+			await startSpike(harness, status);
+
+			const result = await harness.hook(
+				{
+					toolName: "edit",
+					input: hashlineEdit(
+						`spikes/prototypes/${scopeSlug}/experiment.md`,
+						`PUT 1.=1:\n+changed\n${malformedHeader}`,
+					),
+				},
+				harness.ctx,
+			);
+			assert.equal(result?.block, true);
+			assert.match(result.reason, /malformed or unverifiable target\(s\)/);
+			assert.ok(result.reason.includes(malformedHeader), result.reason);
+		});
+	}
+
+	for (const [quoteType, quotedDestination] of [
+		["single-quoted", "'src/unrelated feature.ts'"],
+		["double-quoted", '"src/unrelated feature.ts"'],
+	]) {
+		test(`hashline edits reject ${quoteType} MV destinations outside the prototype directory while ${status}`, async (t) => {
+			const harness = await createHarness(t, true);
+			await startSpike(harness, status);
+
+			const result = await harness.hook(
+				{
+					toolName: "edit",
+					input: hashlineEdit(
+						`spikes/prototypes/${scopeSlug}/experiment.md`,
+						`PUT 1.=1:\n+changed\nMV ${quotedDestination}`,
+					),
+				},
+				harness.ctx,
+			);
+			assert.equal(result?.block, true);
+			assert.match(result.reason, /Blocked target\(s\):/);
+			assert.ok(result.reason.includes("src/unrelated feature.ts"), result.reason);
+		});
+	}
+
+	for (const [description, malformedMove] of [
+		["a missing destination", "MV"],
+		["an empty single-quoted destination", "MV ''"],
+		["an empty double-quoted destination", 'MV ""'],
+		["mismatched quotes", `MV 'src/unrelated feature.ts"`],
+		["an unquoted destination containing spaces", "MV src/unrelated feature.ts"],
+	]) {
+		test(`hashline edits reject MV lines with ${description} while ${status}`, async (t) => {
+			const harness = await createHarness(t, true);
+			await startSpike(harness, status);
+
+			const result = await harness.hook(
+				{
+					toolName: "edit",
+					input: hashlineEdit(
+						`spikes/prototypes/${scopeSlug}/experiment.md`,
+						`PUT 1.=1:\n+changed\n${malformedMove}`,
+					),
+				},
+				harness.ctx,
+			);
+			assert.equal(result?.block, true);
+			assert.match(result.reason, /malformed or unverifiable target\(s\)/);
+			assert.ok(result.reason.includes(malformedMove), result.reason);
+		});
+	}
+
 
 	test(`hashline edits reject leading-whitespace MV destinations outside the prototype directory while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
