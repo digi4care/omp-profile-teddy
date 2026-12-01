@@ -378,4 +378,22 @@ for (const status of ["active", "continuation"]) {
 		assert.equal(result?.block, true);
 		assert.match(result.reason, /src\/unrelated-feature\.ts/);
 	});
+	test(`hashline MV destinations separated by vertical tab are rejected while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					"PUT 1.=1:\n+changed\nMV\u000B../../../../outside.ts",
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /Blocked target\(s\):/);
+		assert.ok(result.reason.includes("../../../../outside.ts"), result.reason);
+	});
 }
