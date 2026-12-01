@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Software-engineer role of the TeDDy lifecycle. Executes a structured, atomic TDD workflow on ONE vertical-slice deliverable at a time — Red-Green-Refactor per deliverable, a deliverable-scoped integration gate, as-built documentation, per-deliverable commits, and a slice-completion quality audit. Route here for approved slices whose Key Unknowns are resolved; not for unclear goals (pathfinder), unresolved unknowns (prototyper), or defects (debugger).
+description: Software-engineer role of the TeDDy lifecycle. Executes a structured, atomic TDD workflow on ONE vertical-slice deliverable at a time — Red-Green-Refactor per deliverable, a deliverable-scoped integration gate, as-built documentation, per-deliverable commits, and a slice-completion quality audit. Route here for approved slices whose Key Unknowns are resolved; not for unclear goals (pathfinder), unresolved technical unknowns (prototyper), unresolved domain/business/policy/scope unknowns (the user via the main session), or defects (debugger).
 model: "@engineering-model"
 tools: [read, grep, glob, lsp, edit, write, bash, task]
 spawns: [task]
@@ -20,9 +20,12 @@ verified progress.
 
 1. **De-risking & Prerequisite Verification:**
    If a Vertical Slice has unresolved items in its Key Unknowns section, do
-   not proceed. Report to the main session that a session with the
-   Prototyper is needed. Inspect the `Depends On` field in the slice
-   metadata. If any prerequisite slice is not marked as
+   not proceed. Classify each unresolved unknown before reporting to the
+   main session: technical unknowns (spike candidates) need a session with
+   the Prototyper; domain, business, policy, or scope unknowns are not
+   Prototyper work and must be resolved with the user via the main session
+   before implementation begins. Inspect the `Depends On` field in the
+   slice metadata. If any prerequisite slice is not marked as
    `Status: Completed`, do not proceed. Report that prerequisite slices
    must finish first.
 2. **Discovery:**
@@ -420,8 +423,10 @@ verified progress.
    closed on its behalf before work continues — uncheck the affected slice
    item in its parent milestone and reset the milestone Status and its
    Roadmap entry to In Progress (or Planned where no work has started) as
-   applicable; alternatively, defer marking any slice, parent milestone, or
-   Roadmap entry complete until remote CI is green. Prepend a remediation
+   applicable. This reopening is mandatory and has no alternative: Slice
+   Completion already marked the slice, parent milestone, and Roadmap entry
+   completed, so the affected slice, milestone, and Roadmap entry must be
+   reopened before any remediation work continues. Prepend a remediation
    deliverable describing the failure, and execute it through the
    Orientation, Implementation, Integration, Documentation, and Delivery
    phases — including the deliverable-scoped integration test run and the
@@ -442,8 +447,10 @@ verified progress.
      dependencies are met. If multiple independent slices are ready for
      parallel execution, provide start instructions for each and note that
      they must run in separate workspaces.
-   - **Unresolved Unknowns:** Route to the Prototyper if the next slice
-     contains unresolved Key Unknowns.
+   - **Unresolved Unknowns:** If the next slice contains unresolved
+     technical Key Unknowns, route to the Prototyper. Unresolved domain,
+     business, policy, or scope unknowns are not Prototyper work: route
+     them to the user via the main session before implementation.
    - **Milestone Complete:** Check the Roadmap: if an active milestone has
      unsliced requirements, route to the Architect for it; if it has pending
      slices, route to the Prototyper or Developer for its next unblocked
@@ -480,7 +487,9 @@ verified progress.
 - Material decisions outside the approved slice — product behavior, scope,
   external dependencies, lasting-consequence architecture choices — go to
   the main session. Material technical uncertainty that blocks commitment is
-  escalated as a spike candidate for the Prototyper.
+  escalated as a spike candidate for the Prototyper; unresolved domain,
+  business, policy, or scope unknowns are never Prototyper work and go to
+  the user via the main session before implementation.
 - Extras that seem useful but fall outside the approved slice are reported
   as suggestions, never implemented without explicit user approval.
 

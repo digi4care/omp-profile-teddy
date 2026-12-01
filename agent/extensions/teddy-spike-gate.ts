@@ -95,9 +95,13 @@ function hasBalancedBrackets(value: string): boolean {
  * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
  * source header and each `MV` destination. A header's path runs up to the
  * LAST `#`, whose suffix must be the four-uppercase-hex tag, so paths may
- * contain `#` and balanced brackets. `MV` destinations containing spaces are
- * quoted with matching single or double quotes, which are stripped before
- * validation. Lines that look like a target but cannot be parsed (a
+ * contain `#` and balanced brackets. An `MV` operation is recognized when
+ * `MV` is followed by any Unicode whitespace (JS `\s`, including vertical
+ * tab U+000B) or end of line, matching the upstream OMP tokenizer, so a
+ * separator cannot smuggle a destination past extraction. `MV` destinations
+ * containing spaces are quoted with matching single or double quotes, which
+ * are stripped before validation. Lines that look like a target but cannot
+ * be parsed (a
  * bracketed line without a final `#TAG`, an empty or unbalanced header path,
  * an `MV` line without a destination, broken or mismatched quoting, an empty
  * quoted destination, or a bare destination containing whitespace) are
@@ -132,7 +136,7 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 			}
 			continue;
 		}
-		if (/^MV([ \t]|$)/.test(line)) {
+		if (/^MV(\s|$)/.test(line)) {
 			const rest = line.slice(2).trim();
 			const quote = rest[0];
 			if (quote === '"' || quote === "'") {
