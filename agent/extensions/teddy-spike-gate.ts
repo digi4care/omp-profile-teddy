@@ -91,60 +91,128 @@ function rustTrim(value: string): string {
 /** Hashline header tag: exactly four ASCII hex digits after the final `#`, either case. */
 const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
 
-/** Paths may contain `[`/`]` only in balanced pairs; anything else is not a verifiable path. */
-function hasBalancedBrackets(value: string): boolean {
+/**
+ * Apply-patch framing that OMP's `strip_apply_patch_path_noise` removes from
+ * a header path: up to three leading `*` characters plus a known label.
+ */
+const APPLY_PATCH_LABELS = ["Update File:", "Add File:", "Delete File:", "Move to:", "Move File to:"];
+
+/** Strip up to three leading stars and one apply-patch label from a header path. */
+function stripApplyPatchPathNoise(value: string): string {
+	let result = value;
+	for (let stars = 0; stars < 3 && result.startsWith("*"); stars += 1) {
+		result = result.slice(1);
+	}
+	result = rustTrim(result);
+	for (const label of APPLY_PATCH_LABELS) {
+		if (result.startsWith(label)) {
+			result = rustTrim(result.slice(label.length));
+			break;
+		}
+	}
+	return result;
+}
+
+/**
+ * OMP's `unquote_path`: remove matching outer single or double quotes.
+ * Returns undefined when the value is not matching-quoted (including a
+ * mismatched or unterminated quote); a matching empty pair unquotes to "".
+ */
+function unquotePath(value: string): string | undefined {
+	const quote = value[0];
+	if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) {
+		return value.slice(1, -1);
+	}
+	return undefined;
+}
+
+/**
+ * Normalize a hashline header path like OMP v19.4's `normalize_hashline_path`
+ * after `split_header_tag` has split off the final `#TAG`: strip apply-patch
+ * noise (up to three leading stars plus a label such as `Update File:`),
+ * remove matching outer quotes, and trim Rust whitespace throughout.
+ */
+function normalizeHashlinePath(value: string): string {
+	let result = stripApplyPatchPathNoise(rustTrim(value));
+	const unquoted = unquotePath(result);
+	if (unquoted !== undefined) {
+		result = stripApplyPatchPathNoise(rustTrim(unquoted));
+	}
+	return rustTrim(result);
+}
+
+/**
+ * OMP permits unmatched opening brackets in paths but rejects a path
+ * containing an orphan closing bracket (a `]` with no preceding unmatched
+ * `[`).
+ */
+function hasOrphanClosingBracket(value: string): boolean {
 	let depth = 0;
 	for (const char of value) {
 		if (char === "[") depth += 1;
 		else if (char === "]") {
+			if (depth === 0) return true;
 			depth -= 1;
-			if (depth < 0) return false;
 		}
 	}
-	return depth === 0;
+	return false;
 }
 
 /**
- * Extract every write target from a hashline edit patch: each `[PATH#TAG]`
- * source header and each `MV` destination. A header's path runs up to the
- * LAST `#`, whose suffix must be the four-hex-digit tag (uppercase or
- * lowercase), so paths may contain `#` and balanced brackets. An `MV`
- * operation is recognized when `MV` is followed by any Unicode White_Space
- * code point (matching Rust's `char::is_whitespace`, including U+0085, which
- * JS `\s` omits), a colon (the tokenizer's `keyword_tail`, which is passed
- * on with the rest of the line), or end of line, matching the upstream OMP
- * tokenizer, so a separator cannot smuggle a destination past extraction.
- * `MV` destinations
- * containing spaces are quoted with matching single or double quotes, which
- * are stripped before validation. Lines that look like a target but cannot
- * be parsed (a
- * bracketed line without a final `#TAG`, an empty or unbalanced header path,
- * an `MV` line without a destination, broken or mismatched quoting, an empty
- * quoted destination, or a bare destination containing whitespace) are
- * reported as malformed so the caller can reject targets it cannot verify.
- * A line that starts with `[` but is not a complete valid header — no tag,
- * a tag that is not exactly four hex digits, a missing closing
- * `]`, or trailing text after the closing bracket — is likewise malformed
- * rather than silently ignored.
+ * An `MV` operation is recognized when `MV` is followed by end of line, any
+ * Unicode White_Space code point (matching Rust's `char::is_whitespace`,
+ * including U+0085, which JS `\s` omits), or a colon — the tokenizer's
+ * `keyword_tail`.
+ */
+function isMoveLine(line: string): boolean {
+	return line.startsWith("MV") && (line.length === 2 || RUST_WHITESPACE.test(line[2]) || line[2] === ":");
+}
+
+/**
+ * Extract every write target from a hashline edit patch, mirroring OMP
+ * v19.4's tokenizer: each `[PATH#TAG]` source header and each `MV`
+ * destination. A header's path runs up to the LAST `#`, whose suffix must be
+ * the four-hex-digit tag (uppercase or lowercase), so paths may contain `#`;
+ * the path is then normalized like OMP (`normalize_hashline_path`:
+ * apply-patch star/label noise stripped, matching outer quotes removed)
+ * before validation, and it is rejected only when it contains an orphan
+ * closing bracket — unmatched opening brackets are permitted.
+ *
+ * An `MV` destination is whatever follows the keyword tail (end of line,
+ * Unicode White_Space, or a colon, consumed like OMP's `keyword_tail`),
+ * passed through `unquote_path`: matching outer single or double quotes are
+ * stripped, and bare destination text — including spaces — is accepted
+ * verbatim. OMP's tokenizer returns the remaining text INCLUDING a separator
+ * colon, so `MV:spikes/x` has the destination `:spikes/x`; the colon is kept
+ * (never stripped) before scope validation, and such a destination resolves
+ * outside the allowed root and blocks. Forms OMP treats as raw body tokens
+ * rather than moves — a missing destination, an empty quoted destination, or
+ * a mismatched or unterminated quote — are ignored, not rejected.
+ *
+ * A line that starts with `[` but is not a complete valid header — no tag, a
+ * tag that is not exactly four hex digits, a missing closing `]`, trailing
+ * text after the closing bracket, an empty normalized path, or an orphan
+ * closing bracket in the path — is malformed rather than silently ignored.
+ * OMP strips exactly one BOM from the whole patch input, never per row, so a
+ * later BOM-prefixed `[...]` or `MV`-looking line is not a header or move at
+ * all: it is ignored as raw body content.
  */
 function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
 	const targets: string[] = [];
 	const malformed: string[] = [];
-	for (const rawLine of patch.split("\n")) {
-		// OMP's patch parsing removes one leading U+FEFF BOM from each row
-		// before scanning it. U+FEFF is not Unicode White_Space, so neither
-		// Rust's trim nor rustTrim removes it: without this, a BOM-prefixed
-		// `[PATH#TAG]` header would not start with `[` and its target would
-		// slip past extraction.
-		const row = rawLine.startsWith("\uFEFF") ? rawLine.slice(1) : rawLine;
-		const line = rustTrim(row);
+	// OMP strips one leading U+FEFF BOM from the whole patch input, not from
+	// each row. U+FEFF is not Unicode White_Space, so neither Rust's trim nor
+	// rustTrim removes it.
+	const body = patch.startsWith("\uFEFF") ? patch.slice(1) : patch;
+	for (const rawLine of body.split("\n")) {
+		const line = rustTrim(rawLine);
 		if (line.startsWith("[")) {
 			if (line.endsWith("]")) {
 				const inner = line.slice(1, -1);
 				const tagStart = inner.lastIndexOf("#");
-				const target = tagStart === -1 ? "" : inner.slice(0, tagStart);
 				const tag = tagStart === -1 ? "" : inner.slice(tagStart + 1);
-				if (target && HASHLINE_TAG_PATTERN.test(tag) && hasBalancedBrackets(target)) {
+				const target = tagStart === -1 ? "" : normalizeHashlinePath(inner.slice(0, tagStart));
+				if (target && HASHLINE_TAG_PATTERN.test(tag) && !hasOrphanClosingBracket(target)) {
 					targets.push(target);
 				} else {
 					malformed.push(line);
@@ -158,25 +226,22 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 			}
 			continue;
 		}
-		if (line.startsWith("MV") && (line.length === 2 || RUST_WHITESPACE.test(line[2]) || line[2] === ":")) {
-			// Rust's tokenizer accepts a colon directly after the `MV` keyword
-			// (its keyword_tail) and passes the rest — including the colon — to
-			// move-path parsing, so the colon stays part of the raw destination
-			// here as well. It also consumes a whitespace separator itself, so
-			// the destination begins after any leading White_Space run.
+		if (isMoveLine(line)) {
+			// Consume the keyword tail like OMP: trailing text is trimmed of
+			// whitespace, but a separator colon is NOT removed — OMP's
+			// tokenizer returns the remainder including the colon, so
+			// `MV:dest` yields the destination `:dest`.
 			const rest = rustTrim(line.slice(2));
+			if (rest === "") continue;
 			const quote = rest[0];
 			if (quote === '"' || quote === "'") {
-				const inner = rest.slice(1, -1);
-				if (rest.length >= 2 && rest.endsWith(quote) && inner && !inner.includes(quote)) {
-					targets.push(inner);
-				} else {
-					malformed.push(line);
-				}
-			} else if (rest && !RUST_WHITESPACE.test(rest)) {
-				targets.push(rest);
+				const unquoted = unquotePath(rest);
+				// Mismatched/unterminated quoting or an empty destination is a
+				// raw body token for OMP, not a move: ignore it.
+				if (unquoted === undefined || unquoted === "") continue;
+				targets.push(unquoted);
 			} else {
-				malformed.push(line);
+				targets.push(rest);
 			}
 			continue;
 		}

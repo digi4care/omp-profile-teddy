@@ -237,7 +237,9 @@ verified progress.
       is missing on either side, or whose collection, setup, or
       deterministic execution fails in either worktree, is not
       comparable and proves nothing in either direction.
-   3. Verdict:
+   3. Per-Failure Verdict: classify every failing test individually
+      before choosing any recovery — never pick a recovery path from a
+      partial sample of the failures.
       - **Slice-caused regression (conclusive):** an identical unchanged
         test passes at HEAD and fails in the current worktree. Before
         accepting this verdict, verify ownership of the delta: inspect
@@ -247,60 +249,82 @@ verified progress.
         owned scope. If any unrelated uncommitted source, configuration,
         dependency, or environment change could affect the failing
         test, the pass-at-HEAD/fail-current contrast does not isolate
-        this slice as the cause — treat the result as Inconclusive:
-        preserve all work exactly as it stands, halt, and report the
-        failure output, baseline evidence, and the unrelated changes to
-        the main session. Only when the deliverable-owned delta is the
-        sole candidate cause is the regression demonstrably caused by
-        this slice; proceed to Fault Evaluation and the targeted
-        recovery it selects.
+        this slice as the cause — classify the failure as Inconclusive
+        instead. Only when the deliverable-owned delta is the sole
+        candidate cause is the regression demonstrably caused by this
+        slice.
       - **Pre-existing failure:** an identical unchanged test already
         fails on the clean HEAD baseline AND its failure signature
         matches between the two runs — the same failed assertion or
         error, and equivalent relevant failure output once normalized
         for incidental differences such as paths, line numbers, or
         timing values; the failure was not caused by this slice.
-        Preserve the current deliverable's work untouched in
-        the working tree — do not stash, reset, or discard it. Halt and
-        report the failure, the baseline evidence, and the affected
-        components to the main session for routing (defect to the
-        Debugger, missing prerequisite to the Architect). Never absorb an
-        unrelated failure by silently expanding the slice, and never
-        discard valid deliverable work because of it. The deliverable
-        resumes from the untouched working tree only after the main
-        session has routed and resolved the external cause.
-      - **Inconclusive:** no comparable unchanged test exists — the
-        failing tests are new, modified, or missing on one side, or
-        collection, setup, or deterministic execution failures prevent
-        successful execution in either worktree — or a comparable
-        unchanged test fails on both sides but with a mismatched failure
-        signature (different failed assertion or error, or materially
-        different relevant failure output), so both-fail cannot be
-        attributed to the same cause — or comparability holds but
-        unrelated changes outside the deliverable-owned delta
-        prevent isolating the slice as the cause. Never classify
-        causality from absent, incomparable, non-isolating, or
-        signature-mismatched test results. Preserve all current work
-        exactly as
-        it stands — do not stash, reset, or discard anything — halt, and
-        report the failure output and baseline evidence to the main
-        session for routing.
+      - **Deliverable-owned non-comparable failure:** a new or modified test
+        has no unchanged HEAD counterpart. If diagnosis confirms the needed
+        test or in-scope component repair remains within the approved
+        deliverable, classify it separately as a Local-Recovery candidate
+        under Step 5 — not as Inconclusive. Otherwise, classify it as
+        Inconclusive.
+      - **Inconclusive:** no comparable unchanged test exists and the failure
+        is not a confirmed in-scope deliverable-owned non-comparable failure,
+        or collection, setup, or deterministic execution failures prevent
+        successful execution in either worktree; or a comparable unchanged
+        test fails on both sides but with a mismatched failure signature
+        (different failed assertion or error, or materially different
+        relevant failure output); or comparability holds but unrelated
+        changes outside the deliverable-owned delta prevent isolating the
+        slice as the cause. Never classify causality from absent,
+        incomparable, non-isolating, or signature-mismatched test results.
+   4. Aggregation Rule: after every current failure has a verdict,
+      choose the recovery path from the aggregate — never from a single
+      failure:
+      - **Any pre-existing or inconclusive failure:** preserve all work
+        exactly as it stands — do not stash, reset, or discard anything
+        — halt, and report the failure output, the per-failure baseline
+        evidence, and the affected components to the main session for
+        routing (pre-existing defect to the Debugger, missing
+        prerequisite to the Architect, inconclusive causality for
+        investigation). Never absorb an unrelated failure by silently
+        expanding the slice, and never discard valid deliverable work
+        because of it. The deliverable resumes from the untouched
+        working tree only after the main session has routed and
+        resolved the external cause.
+      - **Every failure attributable or repairable in scope:** proceed
+        to Fault Evaluation only when every failure is either a
+        conclusive slice-caused regression or a non-comparable failure
+        owned by this deliverable whose diagnosis confirms an in-scope
+        repair.
+   5. Deliverable-Owned Non-Comparable Failures: a new or modified test
+      owned by this deliverable that fails cannot establish baseline
+      causality — it has no unchanged HEAD counterpart. When diagnosis
+      confirms that the needed repair (to the test itself or to in-scope
+      components) remains within the approved deliverable scope, such
+      failures may enter non-destructive Local Recovery. They can never
+      by themselves trigger Systemic Recovery or any discard of work; if
+      their repair would require changes outside the deliverable scope,
+      classify them as Inconclusive under the Aggregation Rule.
 3. **Fault Evaluation:**
-   Reached only on a conclusive slice-caused verdict. Investigate the
-   failure to classify whether it is systemic or local
-   using this empirical rule: if fixing the global suite requires modifying
-   any application code outside the exact scope of your current deliverable,
-   it is a Systemic Regression. If the fix only requires modifying the
-   current deliverable components or updating existing test files, it is a
-   Local Flaw.
+   Reached only when the Aggregation Rule permits proceeding. Investigate
+   the aggregated failures to classify whether recovery is systemic or
+   local using this empirical rule: if fixing the global suite requires
+   modifying any application code outside the exact scope of your current
+   deliverable, it is a Systemic Regression. If every fix only requires
+   modifying the current deliverable components or updating existing test
+   files, it is a Local Flaw. A failure set consisting solely of
+   deliverable-owned non-comparable tests is always a Local Flaw
+   candidate — those failures can never trigger Systemic Recovery on
+   their own.
 4. **Local Recovery:**
    If classified as a Local Flaw, surgically edit the broken tests or
-   in-scope components to resolve the discrepancy. Re-run the test command
-   to confirm.
+   in-scope components to resolve the discrepancy — including
+   deliverable-owned non-comparable tests whose diagnosis confirmed an
+   in-scope repair. Local Recovery is non-destructive: it never discards
+   deliverable work. Re-run the test command to confirm.
 5. **Systemic Recovery:**
-   If classified as a Systemic Regression, the Baseline Causality Gate has
-   already proven the regression is slice-caused; recover while preserving
-   all work outside the failed deliverable:
+   If classified as a Systemic Regression, the Baseline Causality Gate
+   has already proven via the aggregated verdicts that every failure is
+   slice-caused with no pre-existing or inconclusive failure present;
+   recover while preserving all work outside the failed deliverable:
    1. Discard Code: discard only the uncommitted code and test changes
       belonging to the failed deliverable, back to the last clean green
       commit. Never discard unrelated uncommitted work — user changes or

@@ -141,6 +141,23 @@ for (const status of ["active", "continuation"]) {
 		);
 		assert.equal(result, undefined);
 	});
+	test(`hashline body lines with a later BOM are not treated as headers while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					"PUT 1.=1:\n+\uFEFF[spikes/prototypes/outside#BEEF]",
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result, undefined);
+	});
+
 
 	test(`hashline headers with lowercase hexadecimal tags are allowed while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
@@ -159,6 +176,59 @@ for (const status of ["active", "continuation"]) {
 		);
 		assert.equal(result, undefined);
 	});
+	for (const [description, header, blockedTarget] of [
+		[
+			"a quoted in-scope path containing spaces",
+			`["spikes/prototypes/${scopeSlug}/experiment file.md"#AB12]`,
+			null,
+		],
+		[
+			"a quoted outside path containing spaces",
+			'["../../../../outside file.md"#AB12]',
+			"../../../../outside file.md",
+		],
+		[
+			"an apply-patch-framed in-scope path",
+			`[*** Update File: spikes/prototypes/${scopeSlug}/experiment file.md#AB12]`,
+			null,
+		],
+		[
+			"an in-scope path with an unmatched opening bracket",
+			`[spikes/prototypes/${scopeSlug}/a[b.ts#AB12]`,
+			null,
+		],
+	]) {
+		test(`hashline headers with ${description} are normalized while ${status}`, async (t) => {
+			const harness = await createHarness(t, true);
+			await startSpike(harness, status);
+
+			const result = await harness.hook(
+				{
+					toolName: "edit",
+					input: {
+						input: `*** Begin Patch\n${header}\nPUT 1.=1:\n+changed\n*** End Patch`,
+					},
+				},
+				harness.ctx,
+			);
+			if (blockedTarget === null) {
+				assert.equal(result, undefined);
+				return;
+			}
+
+			assert.ok(
+				result?.block,
+				`expected the outside header to be blocked: ${result?.reason}`,
+			);
+			assert.ok(
+				result.reason.includes(`Blocked target(s): ${blockedTarget}`),
+				result.reason,
+			);
+		});
+	}
+
+
+
 
 	test(`hashline headers outside the prototype directory are rejected while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
@@ -202,7 +272,7 @@ for (const status of ["active", "continuation"]) {
 				toolName: "edit",
 				input: {
 					input:
-						`*** Begin Patch\n\uFEFF[src/unrelated-feature.ts#CD34]\n` +
+						`\uFEFF*** Begin Patch\n[src/unrelated-feature.ts#CD34]\n` +
 						`[spikes/prototypes/${scopeSlug}/experiment.md#AB12]\n` +
 						"PUT 1.=1:\n+changed\n*** End Patch",
 				},
@@ -282,14 +352,23 @@ for (const status of ["active", "continuation"]) {
 		});
 	}
 
-	for (const [description, malformedMove] of [
-		["a missing destination", "MV"],
-		["an empty single-quoted destination", "MV ''"],
-		["an empty double-quoted destination", 'MV ""'],
-		["mismatched quotes", `MV 'src/unrelated feature.ts"`],
-		["an unquoted destination containing spaces", "MV src/unrelated feature.ts"],
+	for (const [description, move, blockedTarget] of [
+		["a missing destination", "MV", null],
+		["an empty single-quoted destination", "MV ''", null],
+		["an empty double-quoted destination", 'MV ""', null],
+		["mismatched quotes", `MV 'src/unrelated feature.ts"`, null],
+		[
+			"a bare in-scope destination containing spaces",
+			`MV spikes/prototypes/${scopeSlug}/new name.ts`,
+			null,
+		],
+		[
+			"a bare outside destination containing spaces",
+			"MV ../../../../outside name.ts",
+			"../../../../outside name.ts",
+		],
 	]) {
-		test(`hashline edits reject MV lines with ${description} while ${status}`, async (t) => {
+		test(`hashline edits handle MV lines with ${description} while ${status}`, async (t) => {
 			const harness = await createHarness(t, true);
 			await startSpike(harness, status);
 
@@ -298,14 +377,22 @@ for (const status of ["active", "continuation"]) {
 					toolName: "edit",
 					input: hashlineEdit(
 						`spikes/prototypes/${scopeSlug}/experiment.md`,
-						`PUT 1.=1:\n+changed\n${malformedMove}`,
+						`PUT 1.=1:\n+changed\n${move}`,
 					),
 				},
 				harness.ctx,
 			);
-			assert.equal(result?.block, true);
-			assert.match(result.reason, /malformed or unverifiable target\(s\)/);
-			assert.ok(result.reason.includes(malformedMove), result.reason);
+			if (blockedTarget === null) {
+				assert.equal(result, undefined);
+				return;
+			}
+
+			assert.ok(result?.block, `expected the outside MV target to be blocked: ${result?.reason}`);
+			assert.ok(
+				result.reason.includes(`Blocked target(s): ${blockedTarget}`),
+				result.reason,
+			);
+			assert.ok(!result.reason.includes("malformed or unverifiable"), result.reason);
 		});
 	}
 
@@ -434,6 +521,28 @@ for (const status of ["active", "continuation"]) {
 		assert.equal(result?.block, true);
 		assert.match(result.reason, /Blocked target\(s\):/);
 		assert.ok(result.reason.includes("outside.ts"), result.reason);
+	});
+
+	test(`hashline edits reject MV destinations with a leading colon that otherwise match the prototype directory while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					`PUT 1.=1:\n+changed\nMV:spikes/prototypes/${scopeSlug}/experiment.md`,
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /Blocked target\(s\):/);
+		assert.ok(
+			result.reason.includes(`:spikes/prototypes/${scopeSlug}/experiment.md`),
+			result.reason,
+		);
 	});
 	test(`hashline MV destinations separated by vertical tab are rejected while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
