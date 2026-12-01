@@ -255,8 +255,12 @@ verified progress.
         this slice; proceed to Fault Evaluation and the targeted
         recovery it selects.
       - **Pre-existing failure:** an identical unchanged test already
-        fails on the clean HEAD baseline; the failure was not caused by
-        this slice. Preserve the current deliverable's work untouched in
+        fails on the clean HEAD baseline AND its failure signature
+        matches between the two runs — the same failed assertion or
+        error, and equivalent relevant failure output once normalized
+        for incidental differences such as paths, line numbers, or
+        timing values; the failure was not caused by this slice.
+        Preserve the current deliverable's work untouched in
         the working tree — do not stash, reset, or discard it. Halt and
         report the failure, the baseline evidence, and the affected
         components to the main session for routing (defect to the
@@ -268,11 +272,16 @@ verified progress.
       - **Inconclusive:** no comparable unchanged test exists — the
         failing tests are new, modified, or missing on one side, or
         collection, setup, or deterministic execution failures prevent
-        successful execution in either worktree — or comparability
-        holds but unrelated changes outside the deliverable-owned delta
+        successful execution in either worktree — or a comparable
+        unchanged test fails on both sides but with a mismatched failure
+        signature (different failed assertion or error, or materially
+        different relevant failure output), so both-fail cannot be
+        attributed to the same cause — or comparability holds but
+        unrelated changes outside the deliverable-owned delta
         prevent isolating the slice as the cause. Never classify
-        causality from absent, incomparable, or non-isolating test
-        results. Preserve all current work exactly as
+        causality from absent, incomparable, non-isolating, or
+        signature-mismatched test results. Preserve all current work
+        exactly as
         it stands — do not stash, reset, or discard anything — halt, and
         report the failure output and baseline evidence to the main
         session for routing.

@@ -142,6 +142,24 @@ for (const status of ["active", "continuation"]) {
 		assert.equal(result, undefined);
 	});
 
+	test(`hashline headers with lowercase hexadecimal tags are allowed while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: {
+					input:
+						`*** Begin Patch\n[spikes/prototypes/${scopeSlug}/experiment.md#ab12]\n` +
+						"PUT 1.=1:\n+changed\n*** End Patch",
+				},
+			},
+			harness.ctx,
+		);
+		assert.equal(result, undefined);
+	});
+
 	test(`hashline headers outside the prototype directory are rejected while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
 		await startSpike(harness, status);
@@ -168,6 +186,26 @@ for (const status of ["active", "continuation"]) {
 					`spikes/prototypes/${scopeSlug}/experiment.md`,
 					`PUT 1.=1:\n+changed\n[src/unrelated-feature.ts#CD34]\nPUT 1.=1:\n+changed`,
 				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /src\/unrelated-feature\.ts/);
+	});
+
+	test(`hashline headers with a leading BOM cannot hide an outside target while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: {
+					input:
+						`*** Begin Patch\n\uFEFF[src/unrelated-feature.ts#CD34]\n` +
+						`[spikes/prototypes/${scopeSlug}/experiment.md#AB12]\n` +
+						"PUT 1.=1:\n+changed\n*** End Patch",
+				},
 			},
 			harness.ctx,
 		);
@@ -377,6 +415,25 @@ for (const status of ["active", "continuation"]) {
 		);
 		assert.equal(result?.block, true);
 		assert.match(result.reason, /src\/unrelated-feature\.ts/);
+	});
+
+	test(`hashline edits reject colon-delimited MV destinations outside the prototype directory while ${status}`, async (t) => {
+		const harness = await createHarness(t, true);
+		await startSpike(harness, status);
+
+		const result = await harness.hook(
+			{
+				toolName: "edit",
+				input: hashlineEdit(
+					`spikes/prototypes/${scopeSlug}/experiment.md`,
+					"PUT 1.=1:\n+changed\nMV:../../../../../../outside.ts",
+				),
+			},
+			harness.ctx,
+		);
+		assert.equal(result?.block, true);
+		assert.match(result.reason, /Blocked target\(s\):/);
+		assert.ok(result.reason.includes("outside.ts"), result.reason);
 	});
 	test(`hashline MV destinations separated by vertical tab are rejected while ${status}`, async (t) => {
 		const harness = await createHarness(t, true);
