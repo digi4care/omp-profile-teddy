@@ -78,6 +78,14 @@ function prototypeDir(cwd: string, scopeSlug: string): string {
 /** Hashline header tag: exactly four uppercase hex digits after the final `#`. */
 const HASHLINE_TAG_PATTERN = /^[0-9A-F]{4}$/;
 
+/**
+ * Tag-like `#` in a line that is not a complete header: four hex digits
+ * (uppercase or lowercase, mirroring the upstream tokenizer's header
+ * recognition) bounded by `]`, whitespace, or end of line. Lines carrying
+ * one are attempted headers and must not be silently ignored.
+ */
+const TAG_LIKE_PATTERN = /#[0-9A-Fa-f]{4}(?=[\]\s]|$)/;
+
 /** Paths may contain `[`/`]` only in balanced pairs; anything else is not a verifiable path. */
 function hasBalancedBrackets(value: string): boolean {
 	let depth = 0;
@@ -102,20 +110,29 @@ function hasBalancedBrackets(value: string): boolean {
  * an `MV` line without a destination, broken or mismatched quoting, an empty
  * quoted destination, or a bare destination containing whitespace) are
  * reported as malformed so the caller can reject targets it cannot verify.
+ * A line that starts with `[` and carries a tag-like `#` but is not a
+ * complete header — its closing `]` is missing or text follows the closing
+ * bracket — is likewise malformed rather than silently ignored.
  */
 function parseHashlineTargets(patch: string): { targets: string[]; malformed: string[] } {
 	const targets: string[] = [];
 	const malformed: string[] = [];
 	for (const rawLine of patch.split("\n")) {
 		const line = rawLine.trim();
-		if (line.startsWith("[") && line.endsWith("]")) {
-			const inner = line.slice(1, -1);
-			const tagStart = inner.lastIndexOf("#");
-			const target = tagStart === -1 ? "" : inner.slice(0, tagStart);
-			const tag = tagStart === -1 ? "" : inner.slice(tagStart + 1);
-			if (target && HASHLINE_TAG_PATTERN.test(tag) && hasBalancedBrackets(target)) {
-				targets.push(target);
-			} else {
+		if (line.startsWith("[")) {
+			if (line.endsWith("]")) {
+				const inner = line.slice(1, -1);
+				const tagStart = inner.lastIndexOf("#");
+				const target = tagStart === -1 ? "" : inner.slice(0, tagStart);
+				const tag = tagStart === -1 ? "" : inner.slice(tagStart + 1);
+				if (target && HASHLINE_TAG_PATTERN.test(tag) && hasBalancedBrackets(target)) {
+					targets.push(target);
+				} else {
+					malformed.push(line);
+				}
+			} else if (TAG_LIKE_PATTERN.test(line)) {
+				// Attempted header without a closing `]` (or with trailing text
+				// after it): block it instead of letting it pass unverified.
 				malformed.push(line);
 			}
 			continue;

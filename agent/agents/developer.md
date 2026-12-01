@@ -210,21 +210,10 @@ verified progress.
 1. **Global Test Run:**
    Run the full test suite via the project's test command with no filters.
    If it passes, proceed to the Documentation phase. If it fails, proceed to
-   Fault Evaluation.
-2. **Fault Evaluation:**
-   Investigate the failure to classify whether it is systemic or local
-   using this empirical rule: if fixing the global suite requires modifying
-   any application code outside the exact scope of your current deliverable,
-   it is a Systemic Regression. If the fix only requires modifying the
-   current deliverable components or updating existing test files, it is a
-   Local Flaw.
-3. **Local Recovery:**
-   If classified as a Local Flaw, surgically edit the broken tests or
-   in-scope components to resolve the discrepancy. Re-run the test command
-   to confirm.
-4. **Systemic Recovery:**
-   If classified as a Systemic Regression, establish causality against the
-   baseline before changing any plan or code:
+   the Baseline Causality Gate.
+2. **Baseline Causality Gate:**
+   Before any recovery — Local or Systemic — establish causality against
+   the committed baseline:
    1. Baseline Check: re-run the failing tests against the last committed
       state in an isolated temporary git worktree — for example
       `git worktree add "$(mktemp -d)" HEAD` — and execute the project's
@@ -232,34 +221,63 @@ verified progress.
       and untracked files, stays completely untouched; never use
       `git stash` or otherwise move, reset, or set aside the uncommitted
       deliverable changes to obtain the baseline. Remove the temporary
-      worktree (`git worktree remove`) once the check finishes. If the
-      failure reproduces on that clean baseline, it is pre-existing and
-      was not caused by this slice.
-   2. Causality Verdict:
-      - **Pre-existing or out-of-scope failure** (root cause in another
-        slice, shared infrastructure, or the environment): preserve the
-        current deliverable's work untouched in the working tree — do not
-        stash, reset, or discard it. Halt and report the failure, the
-        baseline evidence, and the affected components to the main
-        session for routing (defect to the Debugger, missing prerequisite
-        to the Architect). Never absorb an unrelated failure by silently
-        expanding the slice, and never discard valid deliverable work
-        because of it. The deliverable resumes from the untouched working
-        tree only after the main session has routed and resolved the
-        external cause.
-      - **Slice-caused regression:** the slice assumptions were
-        incomplete; proceed to the recovery steps below, which preserve
-        all work outside the failed deliverable.
-   3. Discard Code: discard only the uncommitted code and test changes
+      worktree (`git worktree remove`) once the check finishes.
+   2. Comparability Rule: compare only identical, unchanged tests — the
+      same test, unmodified between HEAD and the current worktree — that
+      execute successfully in both worktrees. A test that was added,
+      modified, or is missing on either side, or that fails to collect,
+      set up, or otherwise execute successfully in either worktree, is
+      not comparable and proves nothing in either direction.
+   3. Verdict:
+      - **Slice-caused regression (conclusive):** an identical unchanged
+        test passes at HEAD and fails in the current worktree — the
+        regression is demonstrably caused by this slice. Proceed to
+        Fault Evaluation and the targeted recovery it selects.
+      - **Pre-existing failure:** an identical unchanged test already
+        fails on the clean HEAD baseline; the failure was not caused by
+        this slice. Preserve the current deliverable's work untouched in
+        the working tree — do not stash, reset, or discard it. Halt and
+        report the failure, the baseline evidence, and the affected
+        components to the main session for routing (defect to the
+        Debugger, missing prerequisite to the Architect). Never absorb an
+        unrelated failure by silently expanding the slice, and never
+        discard valid deliverable work because of it. The deliverable
+        resumes from the untouched working tree only after the main
+        session has routed and resolved the external cause.
+      - **Inconclusive:** no comparable unchanged test exists — the
+        failing tests are new, modified, or missing on one side, or
+        collection or setup failures prevent successful execution in
+        either worktree. Never classify causality from absent or
+        incomparable test results. Preserve all current work exactly as
+        it stands — do not stash, reset, or discard anything — halt, and
+        report the failure output and baseline evidence to the main
+        session for routing.
+3. **Fault Evaluation:**
+   Reached only on a conclusive slice-caused verdict. Investigate the
+   failure to classify whether it is systemic or local
+   using this empirical rule: if fixing the global suite requires modifying
+   any application code outside the exact scope of your current deliverable,
+   it is a Systemic Regression. If the fix only requires modifying the
+   current deliverable components or updating existing test files, it is a
+   Local Flaw.
+4. **Local Recovery:**
+   If classified as a Local Flaw, surgically edit the broken tests or
+   in-scope components to resolve the discrepancy. Re-run the test command
+   to confirm.
+5. **Systemic Recovery:**
+   If classified as a Systemic Regression, the Baseline Causality Gate has
+   already proven the regression is slice-caused; recover while preserving
+   all work outside the failed deliverable:
+   1. Discard Code: discard only the uncommitted code and test changes
       belonging to the failed deliverable, back to the last clean green
       commit. Never discard unrelated uncommitted work — user changes or
       other slices' progress stay untouched.
-   4. Update Plan: edit the Vertical Slice to prepend the missing
+   2. Update Plan: edit the Vertical Slice to prepend the missing
       prerequisite deliverable, resetting the current item.
-   5. Commit Plan: commit the updated slice document only, following
+   3. Commit Plan: commit the updated slice document only, following
       the safe owned-path commit protocol defined in the Delivery
       phase — the generic commit command stages all changes.
-   6. Restart: begin the Orientation phase for the newly prepended
+   4. Restart: begin the Orientation phase for the newly prepended
       prerequisite deliverable.
 
 ### Documentation

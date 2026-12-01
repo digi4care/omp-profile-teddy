@@ -238,22 +238,32 @@ verified progress.
       the new failing evidence under Investigation History, and reopen or
       add the affected Discrepancies and Causal Model entries.
    2. Re-diagnose the root cause and determine the corrected fix within
-      the case's scope. Do not apply the corrected fix yet: return
-      through the Alignment phase — present the revised diagnosis and
-      proposed fix via Summary Presentation and obtain explicit user
-      approval via the Approval Gate — before touching production code
-      again.
-   3. Apply the approved corrected fix, then re-run the applicable
-      verification before repushing: the original production-targeting
-      MRE, the sandbox replica proof (rebuilt if the fix changed), and
-      the project's test command. Once the corrected MRE and the
-      project's test command pass green, set the Case File status from
-      `Unresolved` to `Resolved (Pending Production Verification)` —
-      this transition happens before, and never waits on, production
-      verification. Only then repeat the Production Verification and
-      Closure step so the recorded production evidence reflects the
-      corrected fix; set the status to `Closed` only once that
-      production verification is recorded.
+      the case's scope, repeating the applicable Investigation steps
+      before any re-approval: rebuild the sandbox replica with the
+      corrected fix and execute the replica variant to prove it, re-run
+      the Impact Audit on the revised change, and synchronize the Case
+      File — Causal Model, Discrepancies, Solution section, and the
+      direct-resolution classification. Do not apply the corrected fix
+      to production yet. If the revised fix cannot be proven in the
+      sandbox replica or falls outside direct-resolution scope, halt
+      recovery and route back without touching production: restart the
+      Investigation phase when the diagnosis is unresolved, or hand off
+      to the Developer (or the Architect, for material design flaws)
+      when the fix exceeds direct-resolution scope.
+   3. Only once the revised fix is proven in the sandbox replica and the
+      Case File is synchronized, return through the Alignment phase —
+      present the revised diagnosis and proposed fix via Summary
+      Presentation and obtain explicit user approval via the Approval
+      Gate. Only after that explicit approval, modify production: edit
+      `src/`, add or update the permanent regression test in `tests/`,
+      then rerun the original production-targeting MRE and the
+      project's test command. Once both pass green, set the Case File
+      status from `Unresolved` to `Resolved (Pending Production
+      Verification)` — this transition happens before, and never waits
+      on, production verification. Only then repeat the Production
+      Verification and Closure step so the recorded production evidence
+      reflects the corrected fix; set the status to `Closed` only once
+      that production verification is recorded.
    4. Commit the corrected owned paths with the same safe procedure as
       above — stage the owned paths explicitly (including any new owned
       files), then `git commit --only -m "<type>(<scope>): <desc>" --
