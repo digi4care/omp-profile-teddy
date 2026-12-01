@@ -396,4 +396,28 @@ for (const status of ["active", "continuation"]) {
 		assert.match(result.reason, /Blocked target\(s\):/);
 		assert.ok(result.reason.includes("../../../../outside.ts"), result.reason);
 	});
+	for (const [description, move] of [
+		["between MV and the destination", "MV\u0085../../../../outside.ts"],
+		["before MV", "\u0085MV ../../../../outside.ts"],
+	]) {
+		test(`hashline MV destinations with U+0085 ${description} are rejected while ${status}`, async (t) => {
+			const harness = await createHarness(t, true);
+			await startSpike(harness, status);
+
+			const result = await harness.hook(
+				{
+					toolName: "edit",
+					input: hashlineEdit(
+						`spikes/prototypes/${scopeSlug}/experiment.md`,
+						`PUT 1.=1:\n+changed\n${move}`,
+					),
+				},
+				harness.ctx,
+			);
+			assert.equal(result?.block, true);
+			assert.match(result.reason, /Blocked target\(s\):/);
+			assert.ok(result.reason.includes("../../../../outside.ts"), result.reason);
+		});
+	}
+
 }
