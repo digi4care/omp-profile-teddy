@@ -73,7 +73,20 @@ function prototypeDir(cwd: string, scopeSlug: string): string {
  * CRLF rows is stripped and leading/trailing whitespace is trimmed before a
  * line is classified, so section headers and `MV` operations are recognized
  * regardless of surrounding whitespace or line endings.
+ *
+ * OMP's tokenizer is Rust and trims with `char::is_whitespace`, i.e. the
+ * Unicode White_Space property. JavaScript's `String.prototype.trim()` and
+ * `\s` omit U+0085 (NEXT LINE), which Rust treats as whitespace, so the gate
+ * uses `\p{White_Space}` throughout: a destination like `MV\u0085../x` or a
+ * line like `\u0085MV ../x` must be extracted and verified, not smuggled
+ * past the tokenizer's own whitespace handling.
  */
+const RUST_WHITESPACE = /\p{White_Space}/u;
+
+/** Trim exactly the code points Rust's `char::is_whitespace` treats as whitespace. */
+function rustTrim(value: string): string {
+	return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+}
 
 /** Hashline header tag: exactly four uppercase hex digits after the final `#`. */
 const HASHLINE_TAG_PATTERN = /^[0-9A-F]{4}$/;
@@ -96,9 +109,10 @@ function hasBalancedBrackets(value: string): boolean {
  * source header and each `MV` destination. A header's path runs up to the
  * LAST `#`, whose suffix must be the four-uppercase-hex tag, so paths may
  * contain `#` and balanced brackets. An `MV` operation is recognized when
- * `MV` is followed by any Unicode whitespace (JS `\s`, including vertical
- * tab U+000B) or end of line, matching the upstream OMP tokenizer, so a
- * separator cannot smuggle a destination past extraction. `MV` destinations
+ * `MV` is followed by any Unicode White_Space code point (matching Rust's
+ * `char::is_whitespace`, including U+0085, which JS `\s` omits) or end of
+ * line, matching the upstream OMP tokenizer, so a separator cannot smuggle
+ * a destination past extraction. `MV` destinations
  * containing spaces are quoted with matching single or double quotes, which
  * are stripped before validation. Lines that look like a target but cannot
  * be parsed (a
@@ -115,7 +129,7 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 	const targets: string[] = [];
 	const malformed: string[] = [];
 	for (const rawLine of patch.split("\n")) {
-		const line = rawLine.trim();
+		const line = rustTrim(rawLine);
 		if (line.startsWith("[")) {
 			if (line.endsWith("]")) {
 				const inner = line.slice(1, -1);
@@ -136,8 +150,10 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 			}
 			continue;
 		}
-		if (/^MV(\s|$)/.test(line)) {
-			const rest = line.slice(2).trim();
+		if (line.startsWith("MV") && (line.length === 2 || RUST_WHITESPACE.test(line[2]))) {
+			// Rust's tokenizer consumes the separator itself, so the
+			// destination begins after any leading White_Space run.
+			const rest = rustTrim(line.slice(2));
 			const quote = rest[0];
 			if (quote === '"' || quote === "'") {
 				const inner = rest.slice(1, -1);
@@ -146,7 +162,7 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 				} else {
 					malformed.push(line);
 				}
-			} else if (rest && !/\s/.test(rest)) {
+			} else if (rest && !RUST_WHITESPACE.test(rest)) {
 				targets.push(rest);
 			} else {
 				malformed.push(line);
