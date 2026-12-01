@@ -103,18 +103,23 @@ const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
  */
 const APPLY_PATCH_LABEL_PATTERN = /^(?:update|add|delete|move)[^A-Za-z0-9]*(?:file|to)?[^A-Za-z0-9]*:/i;
 
-/** Strip up to three leading stars and one apply-patch label from a header path. */
-function stripApplyPatchPathNoise(value: string): string {
+/** Strip up to three leading stars and following Rust whitespace. */
+function stripPathStars(value: string): string {
 	let result = rustTrimStart(value);
 	for (let stars = 0; stars < 3 && result.startsWith("*"); stars += 1) {
 		result = result.slice(1);
 	}
-	result = rustTrimStart(result);
+	return rustTrimStart(result);
+}
+
+/** Strip OMP's optional operation label, then its second star prefix. */
+function stripApplyPatchPathNoise(value: string): string {
+	let result = stripPathStars(value);
 	const label = result.match(APPLY_PATCH_LABEL_PATTERN);
 	if (label) {
 		result = rustTrimStart(result.slice(label[0].length));
 	}
-	return result;
+	return stripPathStars(result);
 }
 
 /**
@@ -182,15 +187,14 @@ function isMoveLine(line: string): boolean {
  * closing bracket — unmatched opening brackets are permitted.
  *
  * An `MV` destination is whatever follows the keyword tail (end of line,
- * Unicode White_Space, or a colon, consumed like OMP's `keyword_tail`),
- * passed through `unquote_path`: matching outer single or double quotes are
- * stripped, and bare destination text — including spaces — is accepted
- * verbatim. OMP's tokenizer returns the remaining text INCLUDING a separator
- * colon, so `MV:spikes/x` has the destination `:spikes/x`; the colon is kept
- * (never stripped) before scope validation, and such a destination resolves
- * outside the allowed root and blocks. Forms OMP treats as raw body tokens
- * rather than moves — a missing destination, an empty quoted destination, or
- * a mismatched or unterminated quote — are ignored, not rejected.
+ * Unicode White_Space, or a colon), with a separator colon retained as OMP
+ * does. Matching outer quotes are unquoted, then the destination is
+ * normalized with OMP's `normalize_hashline_path` (apply-patch stars/labels
+ * removed). Bare destination text — including spaces — remains accepted.
+ * `MV:spikes/x` therefore has destination `:spikes/x`, which resolves outside
+ * the allowed root and blocks. Forms OMP treats as raw body tokens rather
+ * than moves — a missing destination, an empty quoted destination, or a
+ * mismatched or unterminated quote — are ignored, not rejected.
  *
  * A line that starts with `[` but is not a complete valid header — no tag, a
  * tag that is not exactly four hex digits, a missing closing `]`, trailing
@@ -242,9 +246,9 @@ function parseHashlineTargets(patch: string): { targets: string[]; malformed: st
 				// Mismatched/unterminated quoting or an empty destination is a
 				// raw body token for OMP, not a move: ignore it.
 				if (unquoted === undefined || unquoted === "") continue;
-				targets.push(unquoted);
+				targets.push(normalizeHashlinePath(unquoted));
 			} else {
-				targets.push(rest);
+				targets.push(normalizeHashlinePath(rest));
 			}
 			continue;
 		}

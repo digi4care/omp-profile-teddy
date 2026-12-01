@@ -203,6 +203,16 @@ for (const status of ["active", "continuation"]) {
 			`"spikes/prototypes/${scopeSlug}/experiment.md"`,
 		],
 		[
+			"an apply-patch update header with stars after the label",
+			`[*** Update File: *** spikes/prototypes/${scopeSlug}/experiment.md#AB12]`,
+			null,
+		],
+		[
+			"an apply-patch update header with stars before an outside traversal",
+			`[*** Update File: *** ../../spikes/prototypes/${scopeSlug}/pwn.ts#AB12]`,
+			`../../spikes/prototypes/${scopeSlug}/pwn.ts`,
+		],
+		[
 			"a quoted prototype-directory path with trailing whitespace",
 			`["spikes/prototypes/${scopeSlug} "#AB12]`,
 			`spikes/prototypes/${scopeSlug} `,
@@ -386,6 +396,16 @@ for (const status of ["active", "continuation"]) {
 			"a bare outside destination containing spaces",
 			"MV ../../../../outside name.ts",
 			"../../../../outside name.ts",
+		],
+		[
+			"an in-scope apply-patch-labeled destination",
+			`MV Update File: spikes/prototypes/${scopeSlug}/experiment.md`,
+			null,
+		],
+		[
+			"an outside apply-patch-labeled traversal destination",
+			`MV Update File: ../../spikes/prototypes/${scopeSlug}/pwn.ts`,
+			`../../spikes/prototypes/${scopeSlug}/pwn.ts`,
 		],
 	]) {
 		test(`hashline edits handle MV lines with ${description} while ${status}`, async (t) => {
