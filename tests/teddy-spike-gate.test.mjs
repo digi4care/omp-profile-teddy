@@ -193,6 +193,11 @@ for (const status of ["active", "continuation"]) {
 			null,
 		],
 		[
+			"a lowercase apply-patch header with tab separators",
+			`[*** update\tfile:\tspikes/prototypes/${scopeSlug}/experiment.md#AB12]`,
+			null,
+		],
+		[
 			"an apply-patch update header with a quoted path",
 			`[*** Update File: "spikes/prototypes/${scopeSlug}/experiment.md"#AB12]`,
 			`"spikes/prototypes/${scopeSlug}/experiment.md"`,

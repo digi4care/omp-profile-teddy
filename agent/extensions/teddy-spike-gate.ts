@@ -97,10 +97,11 @@ function rustTrimStart(value: string): string {
 const HASHLINE_TAG_PATTERN = /^[0-9A-Fa-f]{4}$/;
 
 /**
- * Apply-patch framing that OMP's `strip_apply_patch_path_noise` removes from
- * a header path: up to three leading `*` characters plus a known label.
+ * Apply-patch framing that OMP removes from a header path: up to three
+ * leading `*` characters plus an optional case-insensitive operation label
+ * with flexible non-alphanumeric separators.
  */
-const APPLY_PATCH_LABELS = ["Update File:", "Add File:", "Delete File:", "Move to:"];
+const APPLY_PATCH_LABEL_PATTERN = /^(?:update|add|delete|move)[^A-Za-z0-9]*(?:file|to)?[^A-Za-z0-9]*:/i;
 
 /** Strip up to three leading stars and one apply-patch label from a header path. */
 function stripApplyPatchPathNoise(value: string): string {
@@ -109,11 +110,9 @@ function stripApplyPatchPathNoise(value: string): string {
 		result = result.slice(1);
 	}
 	result = rustTrimStart(result);
-	for (const label of APPLY_PATCH_LABELS) {
-		if (result.startsWith(label)) {
-			result = rustTrimStart(result.slice(label.length));
-			break;
-		}
+	const label = result.match(APPLY_PATCH_LABEL_PATTERN);
+	if (label) {
+		result = rustTrimStart(result.slice(label[0].length));
 	}
 	return result;
 }
