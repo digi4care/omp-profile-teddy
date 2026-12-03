@@ -5,6 +5,13 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this profile adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-12-03
+
+### Added
+
+- Added the kit-owned schema aid for `agent/config.yml` and its YAML
+  Language Server modeline.
+
 ## [4.0.0] - 2026-11-30
 
 ### Changed
